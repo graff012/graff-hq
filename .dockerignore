@@ -1,0 +1,12 @@
+node_modules
+dist
+.cache
+.backups
+coverage
+.env*
+!.env.example
+*.log
+*.dump
+.git
+codex-session-*.md
+test

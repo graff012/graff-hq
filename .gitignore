@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.cache/
+.backups/
+coverage/
+.env
+.env.*
+!.env.example
+*.log
+*.dump
+*.session
+src/generated/
+.DS_Store
+data/credentials/

@@ -1,0 +1,276 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum TaskStatus {
+  OPEN
+  DONE
+}
+
+enum DueKind {
+  NONE
+  DATE
+  TIME
+}
+
+enum WorkStatus {
+  PENDING
+  PROCESSING
+  SUCCEEDED
+  FAILED
+}
+
+enum ReminderStatus {
+  SCHEDULED
+  READY
+  SENT
+  CANCELLED
+  FAILED
+}
+
+model User {
+  id              String           @id @default(uuid()) @db.Uuid
+  telegramId      String           @unique
+  timezone        String           @default("Asia/Tashkent")
+  active          Boolean          @default(true)
+  taskCounter     Int              @default(0)
+  noteCounter     Int              @default(0)
+  reminderCounter Int              @default(0)
+  researchCounter Int              @default(0)
+  jobCounter      Int              @default(0)
+  createdAt       DateTime         @default(now()) @db.Timestamptz(3)
+  tasks           Task[]
+  updates         TelegramUpdate[]
+  pendingAction   PendingAction?
+  notes           Note[]
+  reminders       Reminder[]
+  researchItems   ResearchItem[]
+  careerPreference CareerPreference?
+  careerAlert CareerAlert?
+  careerAlertNotices CareerAlertNotice[]
+  trackedJobs TrackedJob[]
+}
+
+model Task {
+  id          String     @id @default(uuid()) @db.Uuid
+  ownerId     String     @db.Uuid
+  owner       User       @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  number      Int
+  title       String     @db.VarChar(300)
+  description String?    @db.VarChar(2000)
+  status      TaskStatus @default(OPEN)
+  dueKind     DueKind    @default(NONE)
+  dueDate     DateTime?  @db.Date
+  dueAt       DateTime?  @db.Timestamptz(3)
+  dueTimezone String?
+  sourceKey   String     @unique
+  createdAt   DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime   @updatedAt @db.Timestamptz(3)
+
+  @@unique([ownerId, number])
+  @@index([ownerId, status, dueDate, dueAt])
+}
+
+model TelegramPollingState {
+  botId  String @id
+  offset Int    @default(0)
+}
+
+model TelegramUpdate {
+  key           String     @id
+  botId         String
+  updateId      Int
+  ownerId       String     @db.Uuid
+  owner         User       @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  chatId        String
+  text          String?
+  receivedAt    DateTime   @db.Timestamptz(3)
+  createdAt     DateTime   @default(now()) @db.Timestamptz(3)
+  status        WorkStatus @default(PENDING)
+  attempts      Int        @default(0)
+  leaseUntil    DateTime?  @db.Timestamptz(3)
+  leaseToken    String?
+  nextAttemptAt DateTime   @default(now()) @db.Timestamptz(3)
+  errorCode     String?
+
+  @@unique([botId, updateId])
+  @@index([botId, status, nextAttemptAt])
+}
+
+model PendingAction {
+  id        String   @id @default(uuid()) @db.Uuid
+  ownerId   String   @unique @db.Uuid
+  owner     User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  sourceKey String   @unique
+  proposal  Json
+  expiresAt DateTime @db.Timestamptz(3)
+}
+
+model OutboundMessage {
+  id            String     @id @default(uuid()) @db.Uuid
+  operationKey  String     @unique
+  botId         String
+  ownerId       String     @db.Uuid
+  chatId        String
+  text          String?
+  status        WorkStatus @default(PENDING)
+  attempts      Int        @default(0)
+  leaseUntil    DateTime?  @db.Timestamptz(3)
+  leaseToken    String?
+  nextAttemptAt DateTime   @default(now()) @db.Timestamptz(3)
+  createdAt     DateTime   @default(now()) @db.Timestamptz(3)
+  errorCode     String?
+  reminderId    String?    @db.Uuid
+  reminder      Reminder?  @relation(fields: [reminderId], references: [id], onDelete: Cascade)
+  careerAlertNoticeId String? @unique @db.Uuid
+  careerAlertNotice CareerAlertNotice? @relation(fields: [careerAlertNoticeId], references: [id], onDelete: Cascade)
+
+  @@index([botId, status, nextAttemptAt])
+  @@index([reminderId])
+}
+
+model Note {
+  id        String   @id @default(uuid()) @db.Uuid
+  ownerId   String   @db.Uuid
+  owner     User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  number    Int
+  title     String   @db.VarChar(200)
+  content   String   @db.VarChar(4000)
+  sourceKey String   @unique
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  @@unique([ownerId, number])
+  @@index([ownerId, createdAt])
+}
+
+model ResearchItem {
+  id            String   @id @default(uuid()) @db.Uuid
+  ownerId       String   @db.Uuid
+  owner         User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  number        Int
+  sourceUrl     String   @db.VarChar(2048)
+  canonicalUrl  String   @db.VarChar(2048)
+  sourceDomain  String   @db.VarChar(253)
+  note          String   @db.VarChar(2000)
+  origin        String   @default("MANUAL")
+  sourcePublishedAt DateTime? @db.Timestamptz(3)
+  sourceKey     String   @unique
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([ownerId, number])
+  @@unique([ownerId, canonicalUrl])
+  @@index([ownerId, createdAt])
+}
+
+model CareerPreference {
+  ownerId        String   @id @db.Uuid
+  owner          User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  roles          String[] @default([])
+  skills         String[] @default([])
+  areaId         String?  @db.VarChar(6)
+  remote         Boolean  @default(false)
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @db.Timestamptz(3)
+}
+
+model TrackedJob {
+  id        String   @id @default(uuid()) @db.Uuid
+  ownerId   String   @db.Uuid
+  owner     User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  number    Int
+  vacancyId String   @db.VarChar(20)
+  sourceUrl String   @db.VarChar(100)
+  note      String   @db.VarChar(2000)
+  status    String   @default("SAVED") @db.VarChar(20)
+  sourceKey String   @unique
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  @@unique([ownerId, number])
+  @@unique([ownerId, vacancyId])
+  @@index([ownerId, status, createdAt])
+}
+
+model CareerAlert {
+  ownerId String @id @db.Uuid
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  botId String
+  query String @db.VarChar(200)
+  enabled Boolean @default(false)
+  initialized Boolean @default(false)
+  version Int @default(1)
+  nextScanAt DateTime @default(now()) @db.Timestamptz(3)
+  lastError String? @db.VarChar(80)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  @@index([botId, enabled, nextScanAt])
+}
+
+model CareerAlertNotice {
+  id String @id @default(uuid()) @db.Uuid
+  ownerId String @db.Uuid
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  botId String
+  version Int
+  vacancyId String @db.VarChar(20)
+  text String? @db.VarChar(3500)
+  status WorkStatus @default(PENDING)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  outbound OutboundMessage?
+  @@unique([ownerId, vacancyId])
+  @@index([botId, status, createdAt])
+}
+
+model Reminder {
+  id        String           @id @default(uuid()) @db.Uuid
+  ownerId   String           @db.Uuid
+  owner     User             @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  number    Int
+  botId     String
+  chatId    String
+  message   String           @db.VarChar(500)
+  dueAt     DateTime         @db.Timestamptz(3)
+  timezone  String
+  recurrence String?
+  recurrenceHour Int?
+  recurrenceMinute Int?
+  status    ReminderStatus   @default(SCHEDULED)
+  sourceKey String           @unique
+  createdAt DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime         @updatedAt @db.Timestamptz(3)
+  outbound  OutboundMessage[]
+
+  @@unique([ownerId, number])
+  @@index([status, dueAt])
+  @@index([ownerId, status, dueAt])
+}
+
+model ExecutionRecord {
+  id        String   @id @default(uuid()) @db.Uuid
+  requestId String   @unique
+  operation String
+  outcome   String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+}
+
+model AiUsage {
+  id           String   @id @default(uuid()) @db.Uuid
+  requestId    String
+  provider     String
+  model        String
+  period       String
+  amount       Decimal  @db.Decimal(14, 8)
+  status       String   @default("RESERVED")
+  inputTokens  Int?
+  outputTokens Int?
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([period])
+}

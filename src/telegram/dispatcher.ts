@@ -1,0 +1,903 @@
+import { Injectable, Optional } from '@nestjs/common';
+import { Database } from '../database/database.js';
+import { Authorization } from '../auth/auth.js';
+import { TaskService } from '../tasks/tasks.js';
+import {
+  NO_DEADLINE,
+  formatDeadline,
+  resolveDeadline,
+} from '../tasks/dates.js';
+import type { RequestContext } from '../tasks/contracts.js';
+import {
+  Orchestrator,
+  type PreparedAction,
+} from '../orchestrator/orchestrator.js';
+import { UserError, errorCode } from '../common/errors.js';
+import { JsonLogger } from '../common/logger.js';
+import type { Prisma, TelegramUpdate } from '../generated/prisma/client.js';
+import { Inbox } from './inbox.js';
+import { splitTelegramText } from './text.js';
+import { ActionExecutor, renderTasks } from './actions.js';
+import { validateToolAction } from '../tools/catalog.js';
+import type { ReminderTarget } from '../reminders/reminders.js';
+import { WorkService } from '../work/work.js';
+import { workRequest } from '../work/commands.js';
+import { VoiceService } from './voice.js';
+import { VOICE_PREFIX, VOICE_REJECTED } from './voice-format.js';
+import { ResearchService } from '../research/research.js';
+import {
+  parseResearchCommand,
+  renderResearchResults,
+  renderResearchSaved,
+} from '../research/commands.js';
+import { CareerService } from '../career/career.js';
+import { CareerPreferenceService } from '../career/preferences.js';
+import { CareerDraftService } from '../career/drafts.js';
+import { CareerAlertService } from '../career/alerts.js';
+import { CareerTrackingService } from '../career/tracking.js';
+import { XResearchService } from '../research/x-service.js';
+import { ResearchDigestService } from '../research/digest.js';
+import { CompoundPlanService } from '../productivity/compound-plan.js';
+import {
+  decodeForwardedChannel,
+  FORWARDED_RESEARCH_PREFIX,
+} from '../research/forwarded.js';
+
+const HELP =
+  'GRAFF HQ — work, tasks, reminders and notes\n/work [source] — read work sources\n/briefing [source] — AI work briefing\n/connections — connection setup status\n/addtask <title> — save a task\n/plan <task> | <note> — review a task and note before creating them\n/tasks [open|done|all] [page] — list tasks\n/today — tasks due today\n/done <number> — complete a task\n/note <text> — save an idea or note\n/notes [search] — find notes\n/viewnote <number> — read a note\n/remind tomorrow 09:00 <message> — schedule a reminder\n/remind every day 09:00 <message> — recurring reminder\n/remind every monday 9am <message> — weekly reminder\n/reminders [all] [page] — list reminders\n/cancelreminder <number> — cancel a reminder\n/research add <https-url> [note] — save a source\n/research [search] or /news — list saved sources\n/digest research — review saved research\n/xsearch <topic> — search X when configured (paid)\n/jobs <role or skills> — search HeadHunter\n/jobsave <link> [note] — track a vacancy\n/joblist [status] — list tracked jobs\n/jobstatus <number> <status> — update your record\n/career — view and update private job preferences\n/career alerts — manage job alerts\n/draft <role> | <employer> | <requirements> | <experience> — prepare a draft\n/cancel — dismiss clarification\nYou can also ask naturally or send a voice message when transcription is configured. Reminders need GRAFF HQ and Redis running.';
+
+function numbered(args: string, command: string): number {
+  if (!/^[1-9]\d{0,9}$/.test(args) || Number(args) > 2147483647)
+    throw new UserError('INVALID_ID', `Use ${command} <number>.`);
+  return Number(args);
+}
+
+@Injectable()
+export class Dispatcher {
+  constructor(
+    private readonly db: Database,
+    private readonly auth: Authorization,
+    private readonly tasks: TaskService,
+    private readonly orchestrator: Orchestrator,
+    private readonly inbox: Inbox,
+    private readonly logger: JsonLogger,
+    private readonly actions: ActionExecutor,
+    @Optional() private readonly work?: WorkService,
+    @Optional() private readonly voice?: VoiceService,
+    @Optional() private readonly research?: ResearchService,
+    @Optional() private readonly career?: CareerService,
+    @Optional() private readonly careerPreferences?: CareerPreferenceService,
+    @Optional() private readonly xResearch?: XResearchService,
+    @Optional() private readonly researchDigest?: ResearchDigestService,
+    @Optional() private readonly careerDraft?: CareerDraftService,
+    @Optional() private readonly careerAlerts?: CareerAlertService,
+    @Optional() private readonly careerTracking?: CareerTrackingService,
+    @Optional() private readonly compoundPlan?: CompoundPlanService,
+  ) {}
+
+  async process(key: string): Promise<void> {
+    const input = await this.db.telegramUpdate.findUniqueOrThrow({
+      where: { key },
+      include: { owner: true },
+    });
+    if (!input.leaseToken || input.status !== 'PROCESSING') return;
+    const token = input.leaseToken;
+    const ctx: RequestContext = {
+      ownerId: input.ownerId,
+      requestId: key,
+      sourceKey: `${key}:createTask`,
+      receivedAt: input.receivedAt,
+      timezone: input.owner.timezone,
+    };
+    let renewing = false;
+    const leaseHeartbeat = setInterval(() => {
+      if (renewing) return;
+      renewing = true;
+      void this.inbox
+        .renew(key, token)
+        .catch((error: unknown) =>
+          this.logger.diagnostic('input_lease_renewal_failed', error, key),
+        )
+        .finally(() => {
+          renewing = false;
+        });
+    }, 30000);
+    leaseHeartbeat.unref();
+    try {
+      await this.auth.requireOwner(this.db, ctx.ownerId);
+      let text = input.text?.trim() ?? '';
+      if (!text)
+        throw new UserError(
+          'EXPIRED_INPUT',
+          'This input expired. Please send the request again.',
+        );
+      let voiceError: string | undefined;
+      if (text.startsWith(VOICE_PREFIX) || text === VOICE_REJECTED) {
+        try {
+          if (!this.voice)
+            throw new UserError(
+              'VOICE_DISABLED',
+              'Voice transcription is not configured. Please send a text message.',
+            );
+          const transcript = await this.voice.transcribe(ctx, text);
+          if (
+            transcript.startsWith(VOICE_PREFIX) ||
+            transcript.startsWith(FORWARDED_RESEARCH_PREFIX) ||
+            transcript === VOICE_REJECTED
+          )
+            throw new UserError(
+              'VOICE_TRANSCRIPT_INVALID',
+              'The voice transcript could not be used. Please send text.',
+            );
+          const saved = await this.db.telegramUpdate.updateMany({
+            where: {
+              key,
+              status: 'PROCESSING',
+              leaseToken: token,
+              leaseUntil: { gt: new Date() },
+            },
+            data: { text: transcript },
+          });
+          if (!saved.count)
+            throw new UserError('STALE_LEASE', 'Request is being recovered.');
+          text = transcript;
+        } catch (error) {
+          if (
+            !(error instanceof UserError) ||
+            ['FORBIDDEN', 'STALE_LEASE'].includes(error.code)
+          )
+            throw error;
+          voiceError = error.friendly;
+          text = 'voice transcription';
+        }
+      }
+      const pending = await this.db.pendingAction.findUnique({
+        where: { ownerId: ctx.ownerId },
+      });
+      let prepared: PreparedAction | undefined = voiceError
+        ? { kind: 'reply', text: voiceError }
+        : undefined;
+      if (
+        !voiceError &&
+        !text.startsWith('/') &&
+        !text.startsWith(FORWARDED_RESEARCH_PREFIX) &&
+        !pending
+      ) {
+        try {
+          prepared = /^confirm(?:\s|$)/i.test(text)
+            ? {
+                kind: 'reply',
+                text: 'No active clarification. Send a new task request.',
+              }
+            : await this.orchestrator.prepare(ctx, text);
+        } catch (error) {
+          if (error instanceof UserError)
+            prepared = { kind: 'reply', text: error.friendly };
+          else throw error;
+        }
+      }
+      // External vacancy reads must finish before the transactional reply commit.
+      const careerCommand = !voiceError
+        ? /^\/jobs(?:@\w+)?(?:\s+([\s\S]*))?$/i.exec(text)
+        : null;
+      const careerQuery = careerCommand
+        ? (careerCommand[1] ?? '')
+        : prepared?.kind === 'tool' &&
+            prepared.action.name === 'searchVacancies'
+          ? prepared.action.args.query
+          : null;
+      if (careerQuery !== null) {
+        try {
+          if (!this.career)
+            throw new UserError(
+              'CAREER_UNAVAILABLE',
+              'Job search is unavailable. Please try again later.',
+            );
+          prepared = await this.career.prepare(ctx, careerQuery);
+        } catch (error) {
+          if (error instanceof UserError)
+            prepared = { kind: 'reply', text: error.friendly };
+          else throw error;
+        }
+      }
+      // A paid X search is triggered only by an explicit slash command.
+      const xCommand = !voiceError
+        ? /^\/xsearch(?:@\w+)?(?:\s+([\s\S]*))?$/i.exec(text)
+        : null;
+      if (xCommand) {
+        try {
+          if (!this.xResearch)
+            throw new UserError(
+              'X_SEARCH_DISABLED',
+              'X Search is not configured.',
+            );
+          prepared = await this.xResearch.prepare(ctx, xCommand[1] ?? '');
+        } catch (error) {
+          if (error instanceof UserError)
+            prepared = { kind: 'reply', text: error.friendly };
+          else throw error;
+        }
+      }
+      const isResearchDigest =
+        !voiceError &&
+        (/^\/(?:digest(?:@\w+)?\s+research|research(?:@\w+)?\s+digest)\s*$/i.test(
+          text,
+        ) ||
+          (prepared?.kind === 'tool' &&
+            prepared.action.name === 'getResearchDigest'));
+      if (isResearchDigest) {
+        try {
+          if (!this.researchDigest)
+            throw new UserError(
+              'RESEARCH_UNAVAILABLE',
+              'Research is unavailable. Please try again later.',
+            );
+          const lease = await this.db.telegramUpdate.findUnique({
+            where: { key },
+            select: { status: true, leaseToken: true, leaseUntil: true },
+          });
+          if (
+            !lease ||
+            lease.status !== 'PROCESSING' ||
+            lease.leaseToken !== token ||
+            !lease.leaseUntil ||
+            lease.leaseUntil <= new Date()
+          )
+            throw new UserError('STALE_LEASE', 'Request is being recovered.');
+          prepared = await this.researchDigest.prepare(ctx, {
+            deadlineAt: lease.leaseUntil.getTime(),
+          });
+        } catch (error) {
+          if (error instanceof UserError)
+            prepared = { kind: 'reply', text: error.friendly };
+          else throw error;
+        }
+      }
+      const draftCommand = !voiceError
+        ? /^\/draft(?:@\w+)?(?:\s+([\s\S]*))?$/i.exec(text)
+        : null;
+      if (draftCommand) {
+        try {
+          if (!this.careerDraft)
+            throw new UserError(
+              'DRAFT_UNAVAILABLE',
+              'Draft preparation is unavailable.',
+            );
+          prepared = await this.careerDraft.prepare(ctx, draftCommand[1] ?? '');
+        } catch (error) {
+          if (error instanceof UserError)
+            prepared = { kind: 'reply', text: error.friendly };
+          else throw error;
+        }
+      }
+      // Remote reads and AI synthesis finish before taking the inbox row lock.
+      try {
+        const request =
+          !voiceError &&
+          workRequest(
+            text,
+            prepared?.kind === 'tool' ? prepared.action : undefined,
+          );
+        if (request) {
+          if (!this.work)
+            throw new UserError(
+              'WORK_NOT_AVAILABLE',
+              'Work connections are not available in this installation.',
+            );
+          const latestLease = await this.db.telegramUpdate.findUnique({
+            where: { key },
+            select: { leaseToken: true, leaseUntil: true, status: true },
+          });
+          if (
+            !latestLease ||
+            latestLease.status !== 'PROCESSING' ||
+            latestLease.leaseToken !== token ||
+            !latestLease.leaseUntil ||
+            latestLease.leaseUntil <= new Date()
+          )
+            throw new UserError('STALE_LEASE', 'Request is being recovered.');
+          prepared = await this.work.prepare(
+            ctx,
+            { ...request, question: text.slice(0, 4096) },
+            latestLease.leaseUntil.getTime(),
+          );
+        }
+      } catch (error) {
+        if (error instanceof UserError)
+          prepared = { kind: 'reply', text: error.friendly };
+        else throw error;
+      }
+      await this.db.$transaction(async (tx) => {
+        await this.inbox.assertLease(tx, key, token);
+        await this.auth.requireOwner(tx, ctx.ownerId);
+        let reply: string;
+        let outcome = 'success';
+        // User errors must be handled before a failed SQL statement aborts a transaction.
+        try {
+          reply =
+            voiceError ??
+            (await this.execute(
+              tx,
+              ctx,
+              text,
+              { botId: input.botId, chatId: input.chatId },
+              prepared,
+            ));
+        } catch (error) {
+          if (error instanceof UserError) {
+            reply = error.friendly;
+            outcome = error.code;
+          } else throw error;
+        }
+        await this.finish(
+          tx,
+          input,
+          reply,
+          outcome,
+          text.startsWith(FORWARDED_RESEARCH_PREFIX)
+            ? 'saveForwardedResearch'
+            : prepared?.kind === 'work'
+              ? prepared.operation
+              : prepared?.kind === 'tool'
+                ? prepared.action.name
+                : prepared?.kind === 'create'
+                  ? 'createTask'
+                  : undefined,
+        );
+      });
+      this.logger.log('input_processed', { requestId: key });
+    } catch (error) {
+      if (error instanceof UserError && error.code === 'FORBIDDEN') {
+        await this.db.telegramUpdate.updateMany({
+          where: { key, leaseToken: token },
+          data: {
+            status: 'FAILED',
+            text: null,
+            errorCode: 'FORBIDDEN',
+            leaseToken: null,
+            leaseUntil: null,
+          },
+        });
+        return;
+      }
+      this.logger.diagnostic('input_processing_failed', error, key);
+      await this.inbox.fail(key, token, errorCode(error));
+    } finally {
+      clearInterval(leaseHeartbeat);
+    }
+  }
+
+  private async execute(
+    tx: Prisma.TransactionClient,
+    ctx: RequestContext,
+    text: string,
+    target: ReminderTarget,
+    prepared?: PreparedAction,
+  ): Promise<string> {
+    if (text.startsWith(FORWARDED_RESEARCH_PREFIX)) {
+      const forwarded = decodeForwardedChannel(text);
+      if (!forwarded)
+        throw new UserError(
+          'INVALID_RESEARCH',
+          'This forwarded channel post could not be saved.',
+        );
+      if (!this.research)
+        throw new UserError(
+          'RESEARCH_UNAVAILABLE',
+          'Research is unavailable. Please try again later.',
+        );
+      return renderResearchSaved(
+        await this.research.addForwarded(tx, ctx, forwarded),
+      );
+    }
+    if (
+      /^\/(?:digest(?:@\w+)?\s+research|research(?:@\w+)?\s+digest)\s*$/i.test(
+        text,
+      )
+    )
+      return prepared?.kind === 'work' || prepared?.kind === 'reply'
+        ? prepared.text
+        : 'The research digest could not be prepared. Please try again.';
+    const researchCommand = parseResearchCommand(text);
+    if (researchCommand) {
+      if (!this.research)
+        throw new UserError(
+          'RESEARCH_UNAVAILABLE',
+          'Research is unavailable. Please try again later.',
+        );
+      if (researchCommand.kind === 'add')
+        return renderResearchSaved(
+          await this.research.add(tx, ctx, {
+            url: researchCommand.url,
+            note: researchCommand.note,
+          }),
+        );
+      return renderResearchResults(
+        await this.research.search(tx, ctx.ownerId, {
+          query: researchCommand.query,
+          page: researchCommand.page,
+          number: researchCommand.number,
+        }),
+        researchCommand,
+      );
+    }
+    const command = /^(\/\w+)(?:@\w+)?(?:\s+([\s\S]*))?$/.exec(text);
+    if (command) {
+      const args = command[2]?.trim() ?? '';
+      switch (command[1]) {
+        case '/plan':
+          if (!this.compoundPlan)
+            throw new UserError('PLAN_UNAVAILABLE', 'Plans are unavailable.');
+          return this.compoundPlan.propose(tx, ctx, args);
+        case '/confirmplan':
+          if (!this.compoundPlan)
+            throw new UserError('PLAN_UNAVAILABLE', 'Plans are unavailable.');
+          return this.compoundPlan.confirm(tx, ctx, args);
+        case '/jobsave': {
+          if (!this.careerTracking)
+            throw new UserError(
+              'CAREER_UNAVAILABLE',
+              'Job tracking is unavailable.',
+            );
+          const match = /^(\S+)(?:\s+([\s\S]*))?$/.exec(args);
+          if (!match)
+            throw new UserError(
+              'INVALID_JOB_URL',
+              'Use /jobsave <HH vacancy link> [note].',
+            );
+          return this.careerTracking.save(tx, ctx, match[1]!, match[2] ?? '');
+        }
+        case '/joblist': {
+          if (!this.careerTracking)
+            throw new UserError(
+              'CAREER_UNAVAILABLE',
+              'Job tracking is unavailable.',
+            );
+          const match =
+            /^(?:(all|saved|reviewed|ignored|applied)(?:\s+([1-9]\d{0,4}))?|([1-9]\d{0,4}))?$/i.exec(
+              args,
+            );
+          if (!match)
+            throw new UserError(
+              'INVALID_JOB_QUERY',
+              'Use /joblist [saved|reviewed|ignored|applied|all] [page].',
+            );
+          return this.careerTracking.list(
+            tx,
+            ctx.ownerId,
+            (match[1]?.toLowerCase() ?? 'all') as
+              'all' | 'saved' | 'reviewed' | 'ignored' | 'applied',
+            Number(match[2] ?? match[3] ?? 1),
+          );
+        }
+        case '/jobstatus': {
+          if (!this.careerTracking)
+            throw new UserError(
+              'CAREER_UNAVAILABLE',
+              'Job tracking is unavailable.',
+            );
+          const match =
+            /^([1-9]\d{0,9})\s+(saved|reviewed|ignored|applied)$/i.exec(args);
+          if (!match)
+            throw new UserError(
+              'INVALID_JOB_STATUS',
+              'Use /jobstatus <number> <saved|reviewed|ignored|applied>.',
+            );
+          return this.careerTracking.status(
+            tx,
+            ctx.ownerId,
+            Number(match[1]),
+            match[2]!.toLowerCase() as
+              'saved' | 'reviewed' | 'ignored' | 'applied',
+          );
+        }
+        case '/career':
+          if (/^alerts(?:\s|$)/i.test(args)) {
+            if (!this.careerAlerts)
+              throw new UserError(
+                'CAREER_UNAVAILABLE',
+                'Career alerts are unavailable.',
+              );
+            return this.careerAlerts.execute(
+              tx,
+              ctx.ownerId,
+              target.botId,
+              target.chatId,
+              args.replace(/^alerts\s*/i, ''),
+            );
+          }
+          if (!this.careerPreferences)
+            throw new UserError(
+              'CAREER_UNAVAILABLE',
+              'Career preferences are unavailable. Please try again later.',
+            );
+          return this.careerPreferences.execute(tx, ctx.ownerId, args);
+        case '/jobs':
+          return prepared?.kind === 'reply'
+            ? prepared.text
+            : 'The job search could not be prepared. Please try again.';
+        case '/draft':
+          return prepared?.kind === 'reply'
+            ? prepared.text
+            : 'The draft could not be prepared. Please try again.';
+        case '/xsearch':
+          return prepared?.kind === 'work' || prepared?.kind === 'reply'
+            ? prepared.text
+            : 'X Search could not be prepared. Please try again.';
+        case '/work':
+        case '/briefing':
+        case '/connections':
+          return prepared?.kind === 'work' || prepared?.kind === 'reply'
+            ? prepared.text
+            : 'The work snapshot could not be prepared. Please try again.';
+        case '/start':
+        case '/help':
+          return HELP;
+        case '/addtask': {
+          const task = await this.tasks.create(
+            tx,
+            ctx,
+            { title: args, description: null, dueExpression: null },
+            NO_DEADLINE,
+          );
+          return `Saved #${task.number}: ${task.title}`;
+        }
+        case '/tasks': {
+          const match =
+            /^(?:(open|done|all)(?:\s+([1-9]\d{0,3}))?|([1-9]\d{0,3}))?$/.exec(
+              args,
+            );
+          if (!match)
+            throw new UserError(
+              'INVALID_PAGE',
+              'Use /tasks [page], starting at 1.',
+            );
+          const page = Number(match[2] ?? match[3] ?? 1);
+          return renderTasks(
+            await this.tasks.list(tx, ctx.ownerId, page, {
+              status: (match[1] ?? 'open') as 'open' | 'done' | 'all',
+            }),
+            page,
+            `/tasks ${match[1] ?? 'open'} ${page + 1}`,
+          );
+        }
+        case '/today':
+          return renderTasks(
+            await this.tasks.list(tx, ctx.ownerId, 1, {
+              due: 'today',
+              timezone: ctx.timezone,
+            }),
+            1,
+          );
+        case '/note':
+          return this.actions.execute(
+            tx,
+            ctx,
+            {
+              name: 'createNote',
+              args: {
+                title: [...args.split('\n')[0]!].slice(0, 80).join(''),
+                content: args,
+              },
+            },
+            target,
+          );
+        case '/notes': {
+          const match = /^--page ([1-9]\d{0,3})(?:\s+([\s\S]+))?$/.exec(args);
+          if (args.startsWith('--page') && !match)
+            throw new UserError(
+              'INVALID_PAGE',
+              'Use /notes --page <number> [search text].',
+            );
+          return this.actions.execute(
+            tx,
+            ctx,
+            {
+              name: 'searchNotes',
+              args: {
+                query: match ? (match[2] ?? null) : args || null,
+                number: null,
+                page: match ? Number(match[1]) : 1,
+              },
+            },
+            target,
+          );
+        }
+        case '/viewnote':
+          return this.actions.execute(
+            tx,
+            ctx,
+            {
+              name: 'searchNotes',
+              args: {
+                query: null,
+                number: numbered(args, '/viewnote'),
+                page: 1,
+              },
+            },
+            target,
+          );
+        case '/remind': {
+          const match =
+            /^(in \d{1,4} (?:minutes?|hours?|days?|weeks?)|(?:every (?:day|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|daily|today|tomorrow|(?:next )?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)|\d{4}-\d{2}-\d{2}) (?:at )?(?:\d{1,2}(?::\d{2})?\s*(?:am|pm)|\d{1,2}:\d{2}))\s+([\s\S]+)$/i.exec(
+              args,
+            );
+          if (!match)
+            throw new UserError(
+              'INVALID_REMINDER',
+              'Use /remind tomorrow 09:00 <message>, /remind in 30 minutes <message>, or /remind every day 09:00 <message>.',
+            );
+          return this.actions.execute(
+            tx,
+            ctx,
+            {
+              name: 'createReminder',
+              args: { message: match[2]!, dueExpression: match[1]! },
+            },
+            target,
+          );
+        }
+        case '/reminders': {
+          const match =
+            /^(?:(all)(?:\s+([1-9]\d{0,3}))?|([1-9]\d{0,3}))?$/.exec(args);
+          if (!match)
+            throw new UserError('INVALID_PAGE', 'Use /reminders [all] [page].');
+          return this.actions.execute(
+            tx,
+            ctx,
+            {
+              name: 'listReminders',
+              args: {
+                status: match[1] ? 'all' : 'active',
+                page: Number(match[2] ?? match[3] ?? 1),
+              },
+            },
+            target,
+          );
+        }
+        case '/cancelreminder':
+          return this.actions.execute(
+            tx,
+            ctx,
+            {
+              name: 'cancelReminder',
+              args: { number: numbered(args, '/cancelreminder') },
+            },
+            target,
+          );
+        case '/done': {
+          if (!/^[1-9]\d{0,9}$/.test(args))
+            throw new UserError('INVALID_ID', 'Use /done <task-number>.');
+          const task = await this.tasks.complete(
+            tx,
+            ctx.ownerId,
+            numbered(args, '/done'),
+          );
+          return `Completed #${task.number}: ${task.title}`;
+        }
+        case '/cancel':
+          await tx.pendingAction.deleteMany({
+            where: { ownerId: ctx.ownerId },
+          });
+          return 'Clarification cancelled.';
+        case '/unsupported':
+          return 'Please send a direct text or voice message, or forward a text post from a public channel with a visible username. Other forwarded content is not processed.';
+        case '/rate-limited':
+          return 'Too many requests. Please wait a minute before sending more.';
+        default:
+          return 'Unknown command. Use /help.';
+      }
+    }
+    if (prepared?.kind === 'work') return prepared.text;
+    const pending = await tx.pendingAction.findUnique({
+      where: { ownerId: ctx.ownerId },
+    });
+    if (pending) {
+      if (pending.expiresAt.getTime() <= Date.now()) {
+        await tx.pendingAction.delete({ where: { id: pending.id } });
+        return 'That clarification expired. Send your task again.';
+      }
+      // Version ID binds the confirmation to the exact saved proposal.
+      const confirmation = /^confirm ([\w-]+)(?:\s+(.+))?$/i.exec(text);
+      if (
+        /^confirm(?:\s|$)/i.test(text) &&
+        (!confirmation || confirmation[1] !== pending.id || !confirmation[2])
+      )
+        return `Confirm this proposal with: confirm ${pending.id} YYYY-MM-DD [HH:mm]\nOr use /cancel.`;
+      const stored = pending.proposal as Record<string, unknown>;
+      const action =
+        typeof stored.name === 'string'
+          ? validateToolAction(stored.name, stored.args)
+          : validateToolAction('createTask', stored);
+      if (
+        !action ||
+        (action.name !== 'createTask' && action.name !== 'createReminder')
+      )
+        throw new UserError(
+          'INVALID_CLARIFICATION',
+          'Send /cancel and repeat your request.',
+        );
+      let expression = confirmation ? confirmation[2]!.trim() : text;
+      if (
+        action.name === 'createReminder' &&
+        /\b(?:every|daily|weekly)\b/i.test(action.args.dueExpression ?? '') &&
+        !/\b(?:every|daily|weekly)\b/i.test(expression)
+      ) {
+        const original = action.args.dueExpression?.trim() ?? '';
+        const recurringDay =
+          /^(?:every\s+(?:day|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|daily)(?:\s+at)?$/i.test(
+            original,
+          );
+        const timeOnly =
+          /^(?:at\s+)?(?:\d{1,2}(?::\d{2})?\s*(?:am|pm)|\d{1,2}:\d{2})$/i.test(
+            expression,
+          );
+        if (recurringDay && timeOnly)
+          expression = `${original.replace(/\s+at$/i, '')} ${expression}`;
+        else
+          return 'Please provide the full recurring schedule, such as every day at 09:00, or use /cancel.';
+      }
+      if (
+        /^(?:at\s+)?(?:\d{1,2}(?::\d{2})?\s*(?:am|pm)|\d{1,2}:\d{2})$/i.test(
+          expression,
+        )
+      ) {
+        try {
+          const reference =
+            typeof stored.receivedAt === 'string'
+              ? new Date(stored.receivedAt)
+              : ctx.receivedAt;
+          const original = resolveDeadline(
+            action.args.dueExpression,
+            reference,
+            ctx.timezone,
+          );
+          if (original.dueKind === 'DATE')
+            expression = `${original.dueDate.toISOString().slice(0, 10)} ${expression}`;
+        } catch {
+          /* An ambiguous original date still needs a complete replacement. */
+        }
+      }
+      action.args.dueExpression = expression;
+      let reply: string;
+      try {
+        reply = await this.actions.execute(
+          tx,
+          { ...ctx, sourceKey: pending.sourceKey },
+          action,
+          target,
+          true,
+        );
+      } catch (error) {
+        if (
+          action.name !== 'createReminder' ||
+          !(error instanceof UserError) ||
+          error.code !== 'REMINDER_TIME_REQUIRED'
+        )
+          throw error;
+        await tx.pendingAction.update({
+          where: { id: pending.id },
+          data: {
+            proposal: {
+              name: action.name,
+              args: action.args,
+              receivedAt: ctx.receivedAt.toISOString(),
+            },
+          },
+        });
+        return error.friendly;
+      }
+      await tx.pendingAction.delete({ where: { id: pending.id } });
+      return reply;
+    }
+    if (!prepared) return 'Please send that task again.';
+    if (prepared.kind === 'reply') return prepared.text;
+    if (
+      prepared.kind === 'tool' &&
+      prepared.action.name === 'proposeTaskAndNote'
+    ) {
+      if (!this.compoundPlan)
+        throw new UserError('PLAN_UNAVAILABLE', 'Plans are unavailable.');
+      if (prepared.action.args.task.includes('|'))
+        throw new UserError(
+          'INVALID_PLAN',
+          'Use a task title without a pipe character.',
+        );
+      return this.compoundPlan.propose(
+        tx,
+        ctx,
+        `${prepared.action.args.task} | ${prepared.action.args.note}`,
+      );
+    }
+    if (
+      prepared.kind === 'tool' &&
+      (prepared.action.name === 'saveResearch' ||
+        prepared.action.name === 'searchResearch')
+    ) {
+      if (!this.research)
+        throw new UserError(
+          'RESEARCH_UNAVAILABLE',
+          'Research is unavailable. Please try again later.',
+        );
+      if (prepared.action.name === 'saveResearch')
+        return renderResearchSaved(
+          await this.research.add(tx, ctx, prepared.action.args),
+        );
+      const command = { kind: 'search' as const, ...prepared.action.args };
+      return renderResearchResults(
+        await this.research.search(tx, ctx.ownerId, prepared.action.args),
+        command,
+      );
+    }
+    if (prepared.kind === 'tool')
+      return this.actions.execute(tx, ctx, prepared.action, target);
+    if (prepared.kind === 'pending' || prepared.kind === 'pendingReminder') {
+      const name =
+        prepared.kind === 'pending' ? 'createTask' : 'createReminder';
+      const proposal = await tx.pendingAction.upsert({
+        where: { ownerId: ctx.ownerId },
+        create: {
+          ownerId: ctx.ownerId,
+          sourceKey: `${ctx.requestId}:${name}`,
+          proposal: {
+            name,
+            args: prepared.args,
+            receivedAt: ctx.receivedAt.toISOString(),
+          },
+          expiresAt: new Date(Date.now() + 86400000),
+        },
+        update: {
+          proposal: {
+            name,
+            args: prepared.args,
+            receivedAt: ctx.receivedAt.toISOString(),
+          },
+          sourceKey: `${ctx.requestId}:${name}`,
+          expiresAt: new Date(Date.now() + 86400000),
+        },
+      });
+      return `Proposed ${name === 'createTask' ? 'task' : 'reminder'}: ${'title' in prepared.args ? prepared.args.title : prepared.args.message}\n${prepared.question}\nReply with a date/time, or confirm ${proposal.id} YYYY-MM-DD HH:mm. Use /cancel to dismiss it.`;
+    }
+    const task = await this.tasks.create(
+      tx,
+      ctx,
+      prepared.args,
+      prepared.deadline,
+    );
+    return `Saved #${task.number}: ${task.title}${formatDeadline(task)}`;
+  }
+
+  private async finish(
+    tx: Prisma.TransactionClient,
+    input: TelegramUpdate,
+    reply: string,
+    outcome: string,
+    operation?: string,
+  ): Promise<void> {
+    // Ten 300-character titles plus deadlines can exceed Telegram's 4096 limit.
+    const chunks = splitTelegramText(reply);
+    for (const [index, text] of chunks.entries()) {
+      await tx.outboundMessage.create({
+        data: {
+          operationKey: `${input.key}:reply:${index}`,
+          botId: input.botId,
+          ownerId: input.ownerId,
+          chatId: input.chatId,
+          text,
+        },
+      });
+    }
+    await tx.telegramUpdate.update({
+      where: { key: input.key },
+      data: { status: 'SUCCEEDED', leaseToken: null, leaseUntil: null },
+    });
+    await tx.executionRecord.create({
+      data: {
+        requestId: input.key,
+        operation:
+          operation ?? (input.text?.startsWith('/') ? 'command' : 'interpret'),
+        outcome,
+      },
+    });
+  }
+}

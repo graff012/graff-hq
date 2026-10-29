@@ -1,0 +1,13 @@
+node_modules
+dist
+.cache
+coverage
+src/generated
+pnpm-lock.yaml
+docs/specifications
+.agents
+.claude
+.windsurf
+skills-lock.json
+data/credentials
+codex-session-*.md

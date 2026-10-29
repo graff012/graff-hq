@@ -1,0 +1,21 @@
+import { Module } from '@nestjs/common';
+import { ConfigModule } from './config/config.js';
+import { DatabaseModule } from './database/database.js';
+import { AuthModule } from './auth/auth.js';
+import { CommonModule } from './common/common.module.js';
+import { TelegramModule } from './telegram/telegram.module.js';
+import { HealthController } from './health.js';
+import { ProductivityModule } from './productivity.module.js';
+
+@Module({
+  imports: [
+    ConfigModule,
+    CommonModule,
+    DatabaseModule,
+    AuthModule,
+    ProductivityModule,
+    TelegramModule,
+  ],
+  controllers: [HealthController],
+})
+export class AppModule {}
