@@ -79,7 +79,6 @@ export class ActionExecutor {
       case 'connectionStatus':
       case 'saveResearch':
       case 'searchResearch':
-      case 'searchVacancies':
       case 'getResearchDigest':
       case 'proposeTaskAndNote':
         throw new Error('WORK_READ_MUST_BE_PREPARED_OUTSIDE_TRANSACTION');

@@ -10,6 +10,10 @@ import {
   encodeForwardedChannel,
   FORWARDED_RESEARCH_PREFIX,
 } from '../research/forwarded.js';
+import {
+  encodeForwardedHh,
+  HH_FORWARDED_PREFIX,
+} from '../career/hh-forwarded.js';
 
 @Injectable()
 export class Inbox {
@@ -33,6 +37,11 @@ export class Inbox {
         // forwards remain unsupported and no forwarded text reaches the model.
         const text = message.forward_origin
           ? (encodeForwardedChannel(message.forward_origin, message.text) ??
+            encodeForwardedHh(
+              message.forward_origin,
+              message.text,
+              message.entities,
+            ) ??
             '/unsupported')
           : message.voice
             ? voiceMetadata(
@@ -44,6 +53,7 @@ export class Inbox {
                 message.text
                   ?.trimStart()
                   .startsWith(FORWARDED_RESEARCH_PREFIX) ||
+                message.text?.trimStart().startsWith(HH_FORWARDED_PREFIX) ||
                 message.text?.trim() === VOICE_REJECTED
               ? '/unsupported'
               : (message.text ?? '/unsupported');

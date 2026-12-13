@@ -1,3 +1,29 @@
+export interface ConfigurationProblem {
+  readonly variable: string;
+  readonly problem: string;
+}
+
+/**
+ * Invalid environment configuration. Carries structured, value-free problems so
+ * logs can report what is wrong without echoing secrets from `.env`.
+ */
+export class ConfigurationError extends Error {
+  readonly code = 'INVALID_CONFIGURATION';
+  constructor(readonly problems: readonly ConfigurationProblem[]) {
+    super(
+      `Invalid configuration:\n${problems
+        .map(({ variable, problem }) => `  ${variable} ${problem}`)
+        .join('\n')}`,
+    );
+    this.name = 'ConfigurationError';
+  }
+  get summary(): string {
+    return this.problems
+      .map(({ variable, problem }) => `${variable} ${problem}`)
+      .join('; ');
+  }
+}
+
 export class UserError extends Error {
   constructor(
     readonly code: string,

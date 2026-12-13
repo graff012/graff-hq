@@ -139,7 +139,6 @@ test('X Search uses durable accounting, suppresses replay and checks privacy at 
       undefined,
       undefined,
       undefined,
-      undefined,
       service,
     );
     await inbox.ingest('bot', [

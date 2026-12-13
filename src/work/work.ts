@@ -77,6 +77,7 @@ export class WorkService {
       this.config.values.TELEGRAM_BOT_TOKEN,
       this.config.values.GITHUB_TOKEN,
       this.config.values.ODOO_API_KEY,
+      ...this.config.odooInstances.map((instance) => instance.apiKey),
       this.config.values.GOOGLE_CLIENT_SECRET,
       this.config.values.GOOGLE_TOKEN_KEY,
     ])
@@ -250,10 +251,15 @@ export class WorkService {
     const selected = request.source === 'all' ? SOURCES : [request.source];
     if (request.mode === 'connections') {
       const states = await Promise.all(
-        selected.map(
-          async (source) =>
-            `${sourceNames[source]}: ${(await this.configured(source)) ? 'configured (access checked when read)' : 'setup needed'}`,
-        ),
+        selected.map(async (source) => {
+          const configured = await this.configured(source);
+          if (!configured) return `${sourceNames[source]}: setup needed`;
+          const detail =
+            source === 'odoo'
+              ? `configured (${this.odoo.configuredCount} instance${this.odoo.configuredCount === 1 ? '' : 's'}; access checked when read)`
+              : 'configured (access checked when read)';
+          return `${sourceNames[source]}: ${detail}`;
+        }),
       );
       return {
         kind: 'work',

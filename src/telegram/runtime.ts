@@ -15,7 +15,6 @@ import { Outbox } from './outbox.js';
 import { Retention } from './retention.js';
 import { telegramStartupRead } from './startup.js';
 import { BriefingScheduler } from '../work/briefing-scheduler.js';
-import { CareerAlertScheduler } from '../career/alerts.js';
 
 @Injectable()
 export class TelegramRuntime
@@ -44,7 +43,6 @@ export class TelegramRuntime
     private readonly outbox: Outbox,
     private readonly retention: Retention,
     private readonly briefings: BriefingScheduler,
-    private readonly careerAlerts: CareerAlertScheduler,
   ) {}
 
   get readiness(): { enabled: boolean; ready: boolean } {
@@ -107,7 +105,6 @@ export class TelegramRuntime
         this.guard('deliver', () => this.deliver()),
         this.guard('retention', () => this.clean()),
         this.guard('briefings', () => this.scheduledBriefings()),
-        this.guard('career_alerts', () => this.scheduledCareerAlerts()),
       ];
       this.logger.log('telegram_polling_started', { botId: this.botId });
     } catch (error) {
@@ -184,10 +181,6 @@ export class TelegramRuntime
   private async scheduledBriefings(): Promise<void> {
     await this.briefings.runDue(this.botId, () => this.active);
     await this.pause(30000);
-  }
-  private async scheduledCareerAlerts(): Promise<void> {
-    await this.careerAlerts.runDue(this.botId, () => this.active);
-    await this.pause(60000);
   }
   async onModuleDestroy(): Promise<void> {
     this.halt();

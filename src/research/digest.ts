@@ -45,6 +45,7 @@ export class ResearchDigestService {
       this.config.values.TELEGRAM_BOT_TOKEN,
       this.config.values.GITHUB_TOKEN,
       this.config.values.ODOO_API_KEY,
+      ...this.config.odooInstances.map((instance) => instance.apiKey),
       this.config.values.GOOGLE_CLIENT_SECRET,
       this.config.values.GOOGLE_TOKEN_KEY,
     ])

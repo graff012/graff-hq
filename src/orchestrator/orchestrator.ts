@@ -118,11 +118,7 @@ export class Orchestrator {
           (action.name === 'searchResearch' &&
             ((action.args.number !== null && !hasNumber(action.args.number)) ||
               (!!action.args.query &&
-                !text
-                  .toLowerCase()
-                  .includes(action.args.query.toLowerCase())))) ||
-          (action.name === 'searchVacancies' &&
-            !text.toLowerCase().includes(action.args.query.toLowerCase()))
+                !text.toLowerCase().includes(action.args.query.toLowerCase()))))
         )
           throw new UserError(
             'REFERENCE_REQUIRED',

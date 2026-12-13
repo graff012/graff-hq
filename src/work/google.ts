@@ -31,7 +31,9 @@ export class GoogleWorkSource {
     private readonly http: WorkHttp,
   ) {}
 
-  async configured(source: 'gmail' | 'calendar'): Promise<boolean> {
+  async configured(
+    source: 'gmail' | 'gmailRead' | 'calendar',
+  ): Promise<boolean> {
     if (
       !this.config.values.GOOGLE_CLIENT_ID ||
       !this.config.values.GOOGLE_CLIENT_SECRET ||
@@ -40,6 +42,11 @@ export class GoogleWorkSource {
       return false;
     try {
       const credentials = await this.credentials();
+      if (source === 'gmail')
+        return (
+          credentials.scopes.includes(GOOGLE_SCOPES.gmail) ||
+          credentials.scopes.includes(GOOGLE_SCOPES.gmailRead)
+        );
       return credentials.scopes.includes(GOOGLE_SCOPES[source]);
     } catch {
       return false;
@@ -65,7 +72,9 @@ export class GoogleWorkSource {
       fileStamp: info.mtimeMs,
     };
   }
-  private async token(source: 'gmail' | 'calendar'): Promise<string> {
+  private async token(
+    source: 'gmail' | 'gmailRead' | 'calendar',
+  ): Promise<string> {
     if (!(await this.configured(source)))
       throw new SourceError(
         'setup_needed',
@@ -127,6 +136,46 @@ export class GoogleWorkSource {
     } finally {
       this.refreshing = undefined;
     }
+  }
+
+  async gmailMessages(
+    query: string,
+    maxResults: number,
+  ): Promise<Record<string, unknown>[]> {
+    if (!(await this.configured('gmailRead')))
+      throw new SourceError(
+        'setup_needed',
+        'Gmail read access is not authorized. Run pnpm google:connect and grant mailbox read access.',
+      );
+    const token = await this.token('gmailRead');
+    const headers = { Authorization: `Bearer ${token}` };
+    const listUrl = new URL(
+      'https://gmail.googleapis.com/gmail/v1/users/me/messages',
+    );
+    listUrl.searchParams.set('q', query);
+    listUrl.searchParams.set(
+      'maxResults',
+      String(Math.min(50, Math.max(1, maxResults))),
+    );
+    listUrl.searchParams.set('fields', 'messages(id)');
+    const listing = object(await this.http.json(listUrl, { headers }));
+    const ids = records(listing.messages)
+      .map((message) => message.id)
+      .filter(
+        (id): id is string =>
+          typeof id === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(id),
+      )
+      .slice(0, maxResults);
+    return Promise.all(
+      ids.map(async (id) => {
+        const endpoint = new URL(
+          `https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(id)}`,
+        );
+        endpoint.searchParams.set('format', 'full');
+        endpoint.searchParams.set('fields', 'id,internalDate,payload');
+        return object(await this.http.json(endpoint, { headers }));
+      }),
+    );
   }
 
   async gmail(): Promise<WorkSnapshot> {

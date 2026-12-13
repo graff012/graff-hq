@@ -56,6 +56,22 @@ export class Outbox {
         if (!reminder || reminder.status === 'CANCELLED')
           throw new UserError('FORBIDDEN', 'Reminder was cancelled.');
       }
+      if (this.config && message.operationKey.startsWith('hh-alert:')) {
+        if (!this.config.values.HH_ALERTS_ENABLED)
+          throw new UserError(
+            'FORBIDDEN',
+            'HH email alerts were disabled before delivery.',
+          );
+        const owner = await this.db.user.findUniqueOrThrow({
+          where: { id: message.ownerId },
+          select: { telegramId: true },
+        });
+        if (owner.telegramId !== this.config.workOwnerTelegramId)
+          throw new UserError(
+            'FORBIDDEN',
+            'Work access was disabled before delivery.',
+          );
+      }
       // Re-check the work owner at delivery time as configuration may have
       // changed since the source snapshot was prepared.
       const request = /^(.*):reply:\d+$/.exec(message.operationKey);

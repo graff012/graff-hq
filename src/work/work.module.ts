@@ -17,6 +17,6 @@ import { WorkService } from './work.js';
     GoogleWorkSource,
     WorkService,
   ],
-  exports: [WorkService],
+  exports: [WorkService, GoogleWorkSource],
 })
 export class WorkModule {}

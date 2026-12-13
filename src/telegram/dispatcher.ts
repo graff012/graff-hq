@@ -30,11 +30,15 @@ import {
   renderResearchResults,
   renderResearchSaved,
 } from '../research/commands.js';
-import { CareerService } from '../career/career.js';
 import { CareerPreferenceService } from '../career/preferences.js';
 import { CareerDraftService } from '../career/drafts.js';
 import { CareerAlertService } from '../career/alerts.js';
 import { CareerTrackingService } from '../career/tracking.js';
+import { HhAlertService } from '../career/hh-alerts.js';
+import {
+  decodeForwardedHh,
+  HH_FORWARDED_PREFIX,
+} from '../career/hh-forwarded.js';
 import { XResearchService } from '../research/x-service.js';
 import { ResearchDigestService } from '../research/digest.js';
 import { CompoundPlanService } from '../productivity/compound-plan.js';
@@ -44,7 +48,7 @@ import {
 } from '../research/forwarded.js';
 
 const HELP =
-  'GRAFF HQ — work, tasks, reminders and notes\n/work [source] — read work sources\n/briefing [source] — AI work briefing\n/connections — connection setup status\n/addtask <title> — save a task\n/plan <task> | <note> — review a task and note before creating them\n/tasks [open|done|all] [page] — list tasks\n/today — tasks due today\n/done <number> — complete a task\n/note <text> — save an idea or note\n/notes [search] — find notes\n/viewnote <number> — read a note\n/remind tomorrow 09:00 <message> — schedule a reminder\n/remind every day 09:00 <message> — recurring reminder\n/remind every monday 9am <message> — weekly reminder\n/reminders [all] [page] — list reminders\n/cancelreminder <number> — cancel a reminder\n/research add <https-url> [note] — save a source\n/research [search] or /news — list saved sources\n/digest research — review saved research\n/xsearch <topic> — search X when configured (paid)\n/jobs <role or skills> — search HeadHunter\n/jobsave <link> [note] — track a vacancy\n/joblist [status] — list tracked jobs\n/jobstatus <number> <status> — update your record\n/career — view and update private job preferences\n/career alerts — manage job alerts\n/draft <role> | <employer> | <requirements> | <experience> — prepare a draft\n/cancel — dismiss clarification\nYou can also ask naturally or send a voice message when transcription is configured. Reminders need GRAFF HQ and Redis running.';
+  'GRAFF HQ — work, tasks, reminders and notes\n/work [source] — read work sources\n/briefing [source] — AI work briefing\n/connections — connection setup status\n/addtask <title> — save a task\n/plan <task> | <note> — review a task and note before creating them\n/tasks [open|done|all] [page] — list tasks\n/today — tasks due today\n/done <number> — complete a task\n/note <text> — save an idea or note\n/notes [search] — find notes\n/viewnote <number> — read a note\n/remind tomorrow 09:00 <message> — schedule a reminder\n/remind every day 09:00 <message> — recurring reminder\n/remind every monday 9am <message> — weekly reminder\n/reminders [all] [page] — list reminders\n/cancelreminder <number> — cancel a reminder\n/research add <https-url> [note] — save a source\n/research [search] or /news — list saved sources\n/digest research — review saved research\n/xsearch <topic> — search X when configured (paid)\n/jobs — unavailable: HH closed its public search API; use /hhalerts\n/jobsave <link> [note] — track a vacancy\n/joblist [status] — list tracked jobs\n/jobstatus <number> <status> — update your record\n/career — view and update private job preferences\n/career alerts — unavailable: HH closed its public search API; use /hhalerts\n/hhalerts — recent HH email alerts\n/hhfind <text> — filter stored HH vacancies\nForward @hh_rabota_bot — save its vacancy links\n/hhalerts scan — check HH alert emails now\n/hhalerts status — HH alert setup status\n/draft <role> | <employer> | <requirements> | <experience> — prepare a draft\n/cancel — dismiss clarification\nYou can also ask naturally or send a voice message when transcription is configured. Reminders need GRAFF HQ and Redis running.';
 
 function numbered(args: string, command: string): number {
   if (!/^[1-9]\d{0,9}$/.test(args) || Number(args) > 2147483647)
@@ -65,7 +69,6 @@ export class Dispatcher {
     @Optional() private readonly work?: WorkService,
     @Optional() private readonly voice?: VoiceService,
     @Optional() private readonly research?: ResearchService,
-    @Optional() private readonly career?: CareerService,
     @Optional() private readonly careerPreferences?: CareerPreferenceService,
     @Optional() private readonly xResearch?: XResearchService,
     @Optional() private readonly researchDigest?: ResearchDigestService,
@@ -73,6 +76,7 @@ export class Dispatcher {
     @Optional() private readonly careerAlerts?: CareerAlertService,
     @Optional() private readonly careerTracking?: CareerTrackingService,
     @Optional() private readonly compoundPlan?: CompoundPlanService,
+    @Optional() private readonly hhAlerts?: HhAlertService,
   ) {}
 
   async process(key: string): Promise<void> {
@@ -123,6 +127,7 @@ export class Dispatcher {
           if (
             transcript.startsWith(VOICE_PREFIX) ||
             transcript.startsWith(FORWARDED_RESEARCH_PREFIX) ||
+            transcript.startsWith(HH_FORWARDED_PREFIX) ||
             transcript === VOICE_REJECTED
           )
             throw new UserError(
@@ -161,6 +166,7 @@ export class Dispatcher {
         !voiceError &&
         !text.startsWith('/') &&
         !text.startsWith(FORWARDED_RESEARCH_PREFIX) &&
+        !text.startsWith(HH_FORWARDED_PREFIX) &&
         !pending
       ) {
         try {
@@ -170,30 +176,6 @@ export class Dispatcher {
                 text: 'No active clarification. Send a new task request.',
               }
             : await this.orchestrator.prepare(ctx, text);
-        } catch (error) {
-          if (error instanceof UserError)
-            prepared = { kind: 'reply', text: error.friendly };
-          else throw error;
-        }
-      }
-      // External vacancy reads must finish before the transactional reply commit.
-      const careerCommand = !voiceError
-        ? /^\/jobs(?:@\w+)?(?:\s+([\s\S]*))?$/i.exec(text)
-        : null;
-      const careerQuery = careerCommand
-        ? (careerCommand[1] ?? '')
-        : prepared?.kind === 'tool' &&
-            prepared.action.name === 'searchVacancies'
-          ? prepared.action.args.query
-          : null;
-      if (careerQuery !== null) {
-        try {
-          if (!this.career)
-            throw new UserError(
-              'CAREER_UNAVAILABLE',
-              'Job search is unavailable. Please try again later.',
-            );
-          prepared = await this.career.prepare(ctx, careerQuery);
         } catch (error) {
           if (error instanceof UserError)
             prepared = { kind: 'reply', text: error.friendly };
@@ -270,6 +252,52 @@ export class Dispatcher {
           else throw error;
         }
       }
+      const hhAlertsCommand = !voiceError
+        ? /^\/hhalerts(?:@\w+)?(?:\s+(scan|status))?\s*$/i.exec(text)
+        : null;
+      if (hhAlertsCommand) {
+        try {
+          if (!this.hhAlerts)
+            throw new UserError(
+              'HH_ALERTS_UNAVAILABLE',
+              'HH email alerts are unavailable.',
+            );
+          const mode = hhAlertsCommand[1]?.toLowerCase();
+          prepared = {
+            kind: 'reply',
+            text:
+              mode === 'scan'
+                ? await this.hhAlerts.scan(ctx.ownerId)
+                : mode === 'status'
+                  ? await this.hhAlerts.status(ctx.ownerId)
+                  : await this.hhAlerts.list(ctx.ownerId),
+          };
+        } catch (error) {
+          if (error instanceof UserError)
+            prepared = { kind: 'reply', text: error.friendly };
+          else throw error;
+        }
+      }
+      const hhFindCommand = !voiceError
+        ? /^\/hhfind(?:@\w+)?(?:\s+([\s\S]+))?$/i.exec(text)
+        : null;
+      if (hhFindCommand) {
+        try {
+          if (!this.hhAlerts)
+            throw new UserError(
+              'HH_ALERTS_UNAVAILABLE',
+              'HH email alerts are unavailable.',
+            );
+          prepared = {
+            kind: 'reply',
+            text: await this.hhAlerts.find(ctx.ownerId, hhFindCommand[1] ?? ''),
+          };
+        } catch (error) {
+          if (error instanceof UserError)
+            prepared = { kind: 'reply', text: error.friendly };
+          else throw error;
+        }
+      }
       // Remote reads and AI synthesis finish before taking the inbox row lock.
       try {
         const request =
@@ -336,13 +364,15 @@ export class Dispatcher {
           outcome,
           text.startsWith(FORWARDED_RESEARCH_PREFIX)
             ? 'saveForwardedResearch'
-            : prepared?.kind === 'work'
-              ? prepared.operation
-              : prepared?.kind === 'tool'
-                ? prepared.action.name
-                : prepared?.kind === 'create'
-                  ? 'createTask'
-                  : undefined,
+            : text.startsWith(HH_FORWARDED_PREFIX)
+              ? 'saveForwardedHh'
+              : prepared?.kind === 'work'
+                ? prepared.operation
+                : prepared?.kind === 'tool'
+                  ? prepared.action.name
+                  : prepared?.kind === 'create'
+                    ? 'createTask'
+                    : undefined,
         );
       });
       this.logger.log('input_processed', { requestId: key });
@@ -374,6 +404,20 @@ export class Dispatcher {
     target: ReminderTarget,
     prepared?: PreparedAction,
   ): Promise<string> {
+    if (text.startsWith(HH_FORWARDED_PREFIX)) {
+      const forwarded = decodeForwardedHh(text);
+      if (!forwarded)
+        throw new UserError(
+          'INVALID_HH_FORWARD',
+          'This forwarded HH bot message could not be read.',
+        );
+      if (!this.hhAlerts)
+        throw new UserError(
+          'HH_ALERTS_UNAVAILABLE',
+          'HH alerts are unavailable.',
+        );
+      return this.hhAlerts.addForwarded(tx, ctx.ownerId, forwarded);
+    }
     if (text.startsWith(FORWARDED_RESEARCH_PREFIX)) {
       const forwarded = decodeForwardedChannel(text);
       if (!forwarded)
@@ -493,18 +537,19 @@ export class Dispatcher {
         }
         case '/career':
           if (/^alerts(?:\s|$)/i.test(args)) {
-            if (!this.careerAlerts)
-              throw new UserError(
-                'CAREER_UNAVAILABLE',
-                'Career alerts are unavailable.',
+            const alertArgs = args.replace(/^alerts\s*/i, '').trim();
+            if (alertArgs.toLowerCase() === 'off') {
+              if (!this.careerAlerts)
+                return 'Job alerts are off. API-based HH alerts are disabled; use /hhalerts for HH Autosearch email alerts.';
+              return this.careerAlerts.execute(
+                tx,
+                ctx.ownerId,
+                target.botId,
+                target.chatId,
+                'off',
               );
-            return this.careerAlerts.execute(
-              tx,
-              ctx.ownerId,
-              target.botId,
-              target.chatId,
-              args.replace(/^alerts\s*/i, ''),
-            );
+            }
+            return 'API-based job alerts are unavailable because HeadHunter closed its public job-seeker API. Use HH Autosearch email alerts with /hhalerts, /hhalerts status, or forward @hh_rabota_bot.';
           }
           if (!this.careerPreferences)
             throw new UserError(
@@ -513,9 +558,12 @@ export class Dispatcher {
             );
           return this.careerPreferences.execute(tx, ctx.ownerId, args);
         case '/jobs':
+          return 'HeadHunter closed its public job-seeker search API, so /jobs is unavailable. Set up HH Autosearch email notifications and use /hhalerts, /hhfind <text>, or forward messages from @hh_rabota_bot.';
+        case '/hhalerts':
+        case '/hhfind':
           return prepared?.kind === 'reply'
             ? prepared.text
-            : 'The job search could not be prepared. Please try again.';
+            : 'The HH alert request could not be prepared. Please try again.';
         case '/draft':
           return prepared?.kind === 'reply'
             ? prepared.text
@@ -681,7 +729,7 @@ export class Dispatcher {
           });
           return 'Clarification cancelled.';
         case '/unsupported':
-          return 'Please send a direct text or voice message, or forward a text post from a public channel with a visible username. Other forwarded content is not processed.';
+          return 'Please send a direct text or voice message, forward a text post from a public channel with a visible username, or forward a message from @hh_rabota_bot. Other forwarded content is not processed.';
         case '/rate-limited':
           return 'Too many requests. Please wait a minute before sending more.';
         default:

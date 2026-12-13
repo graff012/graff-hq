@@ -107,7 +107,7 @@ describe('orchestrator policy', () => {
       service.prepare(ctx, 'Add a task to read docs'),
     ).rejects.toThrow('INVENTED_DATE');
   });
-  test('research and vacancy tools only accept facts from the owner request', async () => {
+  test('research tools only accept facts from the owner request and retired searchVacancies is rejected', async () => {
     const { service, provider } = setup();
     provider.interpret.mockResolvedValue({
       proposal: {
@@ -130,16 +130,13 @@ describe('orchestrator policy', () => {
     provider.interpret.mockResolvedValue({
       proposal: {
         kind: 'tool',
-        name: 'searchVacancies',
+        name: 'searchVacancies' as never,
         args: { query: 'senior developer' },
       },
     });
-    await expect(service.prepare(ctx, 'Find junior jobs')).rejects.toThrow(
-      'REFERENCE_REQUIRED',
-    );
-    expect(
-      (await service.prepare(ctx, 'Find senior developer jobs')).kind,
-    ).toBe('tool');
+    await expect(
+      service.prepare(ctx, 'Find senior developer jobs'),
+    ).rejects.toThrow('INVALID_TOOL_ARGS');
   });
   test('a compound proposal cannot invent task or note text', async () => {
     const { service, provider } = setup();

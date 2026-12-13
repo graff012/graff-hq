@@ -89,7 +89,6 @@ test('research digests and drafts prepare outside transactions; alert preference
       undefined,
       undefined,
       undefined,
-      undefined,
       digest,
       draft,
       new CareerAlertService(auth),
@@ -129,7 +128,7 @@ test('research digests and drafts prepare outside transactions; alert preference
     expect(await reply(1)).toBe('Saved source digest');
     expect(await reply(2)).toBe('Saved source digest');
     expect(await reply(3)).toBe('Reviewable application draft');
-    expect(await reply(4)).toContain('alerts are on');
+    expect(await reply(4)).toContain('/hhalerts');
     expect(await reply(5)).toContain('alerts are off');
     expect(await reply(6)).toContain('Saved job #1');
     expect(await reply(7)).toContain('no application was sent');
@@ -161,7 +160,7 @@ test('research digests and drafts prepare outside transactions; alert preference
     await dispatcher.process((await inbox.claim('feature-bot'))!);
     expect(await db.task.count()).toBe(2);
     expect(await db.note.count()).toBe(2);
-    expect((await db.careerAlert.findFirstOrThrow()).enabled).toBe(false);
+    expect(await db.careerAlert.count()).toBe(0);
   } finally {
     await embedded.close();
   }

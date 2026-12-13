@@ -180,6 +180,92 @@ describe('GitHub and Odoo allowlisted reads', () => {
       expect(body.params.args[4]).toBe('search_read');
     }
   });
+  test('multiple Odoo instances merge with distinct source IDs', async () => {
+    const config = makeConfig({
+      ODOO_INSTANCES: JSON.stringify([
+        {
+          name: 'Alpha',
+          url: 'https://alpha.example',
+          database: 'alpha',
+          userId: 7,
+          apiKey: 'alpha-secret-value',
+        },
+        {
+          name: 'Beta',
+          url: 'https://beta.example',
+          database: 'beta',
+          userId: 8,
+          apiKey: 'beta-secret-value',
+          api: 'jsonrpc',
+        },
+      ]),
+    });
+    jest.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      const body = String(init?.body);
+      const isTask =
+        url.includes('/json/2/project.task') || body.includes('"project.task"');
+      if (url.startsWith('https://alpha.example'))
+        return isTask
+          ? response([{ id: 1, name: 'Alpha task', stage_id: [1, 'Todo'] }])
+          : response([]);
+      return response({
+        result: isTask
+          ? [{ id: 2, name: 'Beta task', stage_id: [1, 'Done'] }]
+          : [],
+      });
+    });
+    const result = await new OdooWorkSource(
+      config,
+      new WorkHttp(config),
+    ).collect();
+    expect(result.status).toBe('ready');
+    const ids = result.items.map((item) => item.id);
+    expect(ids).toHaveLength(2);
+    expect(new Set(ids).size).toBe(2);
+    expect(result.items.map((item) => item.details)).toEqual([
+      'Alpha: Assigned project task; Todo',
+      'Beta: Assigned project task; Done',
+    ]);
+    expect(JSON.stringify(result)).not.toContain('alpha-secret-value');
+    expect(JSON.stringify(result)).not.toContain('beta-secret-value');
+  });
+  test('one failing Odoo instance yields a partial snapshot', async () => {
+    const config = makeConfig({
+      ODOO_INSTANCES: JSON.stringify([
+        {
+          name: 'Alpha',
+          url: 'https://alpha.example',
+          database: 'alpha',
+          userId: 7,
+          apiKey: 'alpha-secret-value',
+        },
+        {
+          name: 'Beta',
+          url: 'https://beta.example',
+          database: 'beta',
+          userId: 8,
+          apiKey: 'beta-secret-value',
+        },
+      ]),
+    });
+    jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.startsWith('https://beta.example'))
+        return response({ private: 'not disclosed' }, 401);
+      return url.includes('/json/2/project.task')
+        ? response([{ id: 1, name: 'Alpha task' }])
+        : response([]);
+    });
+    const result = await new OdooWorkSource(
+      config,
+      new WorkHttp(config),
+    ).collect();
+    expect(result.status).toBe('partial');
+    expect(result.items).toHaveLength(1);
+    expect(result.message).toMatch(/Beta could not be fully read/);
+    expect(JSON.stringify(result)).not.toContain('not disclosed');
+  });
 });
 
 describe('Google reads and OAuth request integrity', () => {

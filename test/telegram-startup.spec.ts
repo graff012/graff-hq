@@ -1,7 +1,7 @@
 import { jest } from '@jest/globals';
 import { HttpError, GrammyError } from 'grammy';
 import { telegramStartupRead } from '../src/telegram/startup.js';
-import { errorCode } from '../src/common/errors.js';
+import { errorCode, ConfigurationError } from '../src/common/errors.js';
 import { JsonLogger } from '../src/common/logger.js';
 
 function setup() {
@@ -178,5 +178,31 @@ describe('safe wrapped error diagnostics', () => {
     const error: { cause?: unknown } = {};
     error.cause = error;
     expect(errorCode(error)).toBe('INTERNAL_ERROR');
+  });
+  test('configuration errors log actionable problems without stacks or values', () => {
+    const error = new ConfigurationError([
+      {
+        variable: 'GITHUB_REPOSITORIES',
+        problem: 'has 11 entries; at most 10 are allowed',
+      },
+    ]);
+    const write = jest.spyOn(process.stdout, 'write').mockReturnValue(true);
+    try {
+      new JsonLogger().diagnostic('startup_failed', error);
+      const line = String(write.mock.calls[0]?.[0]);
+      expect(JSON.parse(line).details[0]).toEqual({
+        errorCode: 'INVALID_CONFIGURATION',
+        message: 'GITHUB_REPOSITORIES has 11 entries; at most 10 are allowed',
+        problems: [
+          {
+            variable: 'GITHUB_REPOSITORIES',
+            problem: 'has 11 entries; at most 10 are allowed',
+          },
+        ],
+      });
+      expect(line).not.toContain('    at ');
+    } finally {
+      write.mockRestore();
+    }
   });
 });

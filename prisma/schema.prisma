@@ -56,6 +56,8 @@ model User {
   careerAlert CareerAlert?
   careerAlertNotices CareerAlertNotice[]
   trackedJobs TrackedJob[]
+  hhAlertMessages HhAlertMessage[]
+  hhAlertVacancies HhAlertVacancy[]
 }
 
 model Task {
@@ -102,6 +104,32 @@ model TelegramUpdate {
 
   @@unique([botId, updateId])
   @@index([botId, status, nextAttemptAt])
+}
+
+model HhAlertMessage {
+  id          String   @id @default(uuid()) @db.Uuid
+  ownerId     String   @db.Uuid
+  owner       User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  gmailId     String   @db.VarChar(128)
+  processedAt DateTime @default(now()) @db.Timestamptz(3)
+  found       Int      @default(0)
+
+  @@unique([ownerId, gmailId])
+}
+
+model HhAlertVacancy {
+  id          String    @id @default(uuid()) @db.Uuid
+  ownerId     String    @db.Uuid
+  owner       User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  vacancyId   String    @db.VarChar(20)
+  title       String    @db.VarChar(300)
+  url         String    @db.VarChar(1000)
+  gmailId     String    @db.VarChar(128)
+  foundAt     DateTime  @default(now()) @db.Timestamptz(3)
+  notifiedAt  DateTime? @db.Timestamptz(3)
+
+  @@unique([ownerId, vacancyId])
+  @@index([ownerId, foundAt])
 }
 
 model PendingAction {

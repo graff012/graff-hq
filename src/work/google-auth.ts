@@ -8,6 +8,7 @@ import {
 
 export const GOOGLE_SCOPES = {
   gmail: 'https://www.googleapis.com/auth/gmail.metadata',
+  gmailRead: 'https://www.googleapis.com/auth/gmail.readonly',
   calendar: 'https://www.googleapis.com/auth/calendar.events.readonly',
 };
 

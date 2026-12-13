@@ -49,7 +49,6 @@ export const toolSchemas = {
     number: number.nullable(),
     page,
   }),
-  searchVacancies: z.strictObject({ query: text(200) }),
   getResearchDigest: z.strictObject({}),
   proposeTaskAndNote: z.strictObject({ task: text(300), note: text(4000) }),
 };
@@ -85,8 +84,6 @@ const descriptions: Record<ToolName, string> = {
     'Save ONE link explicitly provided by the owner to their private research list. Copy the full HTTPS URL exactly. Copy an optional owner-supplied note exactly or use an empty string. This stores a reference only; the linked page is not fetched or summarized.',
   searchResearch:
     'List or search the owner’s saved research links. Copy an explicitly supplied research number or query from the input; use null number, empty query and page 1 to list all.',
-  searchVacancies:
-    'Search HeadHunter jobs in Uzbekistan for an explicit role or skills supplied by the owner. Copy only the owner-supplied search terms, never invent filters or credentials. This read-only search never applies for jobs.',
   getResearchDigest:
     'Summarize the owner’s previously saved research notes with links. Use only when the owner explicitly asks for a research digest or priorities for saved research. Source pages are not fetched.',
   proposeTaskAndNote:

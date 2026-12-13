@@ -103,6 +103,7 @@ export class CareerDraftService {
       values.XAI_API_KEY,
       values.GITHUB_TOKEN,
       values.ODOO_API_KEY,
+      ...this.config.odooInstances.map((instance) => instance.apiKey),
       values.TELEGRAM_BOT_TOKEN,
       values.GOOGLE_CLIENT_SECRET,
       values.GOOGLE_TOKEN_KEY,

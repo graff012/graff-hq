@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { AppConfig } from '../config/config.js';
+import { AppConfig, type OdooInstance } from '../config/config.js';
 import {
   WorkHttp,
   SourceError,
@@ -36,51 +36,60 @@ export class OdooWorkSource {
     private readonly config: AppConfig,
     private readonly http: WorkHttp,
   ) {}
-  get configured(): boolean {
-    const v = this.config.values;
-    return (
-      !!v.ODOO_URL &&
-      !!v.ODOO_DATABASE &&
-      !!v.ODOO_API_KEY &&
-      (v.ODOO_ASSIGNEE_ID || v.ODOO_USER_ID) > 0 &&
-      (v.ODOO_API === 'json2' || v.ODOO_USER_ID > 0)
-    );
+  private get instances(): readonly OdooInstance[] {
+    return this.config.odooInstances.filter((instance) => {
+      const assignee = instance.assigneeId || instance.userId;
+      return (
+        !!instance.url &&
+        !!instance.database &&
+        !!instance.apiKey &&
+        assignee > 0 &&
+        (instance.api === 'json2' || instance.userId > 0)
+      );
+    });
   }
-  private endpoint(route: string): URL {
-    return new URL(
-      `${this.config.values.ODOO_URL.replace(/\/$/, '')}/${route}`,
-    );
+  get configured(): boolean {
+    return this.instances.length > 0;
+  }
+  get configuredCount(): number {
+    return this.instances.length;
+  }
+  private endpoint(instance: OdooInstance, route: string): URL {
+    return new URL(`${instance.url.replace(/\/$/, '')}/${route}`);
   }
   private async read(
+    instance: OdooInstance,
     model: 'project.task' | 'mail.activity',
     domain: unknown[],
     fields: string[],
   ): Promise<Record<string, unknown>[]> {
-    const v = this.config.values;
-    if (v.ODOO_API === 'json2')
+    if (instance.api === 'json2')
       return odooRecords(
-        await this.http.json(this.endpoint(`json/2/${model}/search_read`), {
-          method: 'POST',
-          headers: {
-            Authorization: `bearer ${v.ODOO_API_KEY}`,
-            'X-Odoo-Database': v.ODOO_DATABASE,
-            'Content-Type': 'application/json',
-            'User-Agent': 'GRAFF-HQ/0.3',
+        await this.http.json(
+          this.endpoint(instance, `json/2/${model}/search_read`),
+          {
+            method: 'POST',
+            headers: {
+              Authorization: `bearer ${instance.apiKey}`,
+              'X-Odoo-Database': instance.database,
+              'Content-Type': 'application/json',
+              'User-Agent': 'GRAFF-HQ/0.3',
+            },
+            body: JSON.stringify({
+              domain,
+              fields,
+              limit: 10,
+              order:
+                model === 'mail.activity'
+                  ? 'date_deadline asc'
+                  : 'write_date desc',
+              context: { lang: 'en_US' },
+            }),
           },
-          body: JSON.stringify({
-            domain,
-            fields,
-            limit: 10,
-            order:
-              model === 'mail.activity'
-                ? 'date_deadline asc'
-                : 'write_date desc',
-            context: { lang: 'en_US' },
-          }),
-        }),
+        ),
       );
     const response = object(
-      await this.http.json(this.endpoint('jsonrpc'), {
+      await this.http.json(this.endpoint(instance, 'jsonrpc'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -91,9 +100,9 @@ export class OdooWorkSource {
             service: 'object',
             method: 'execute_kw',
             args: [
-              v.ODOO_DATABASE,
-              v.ODOO_USER_ID,
-              v.ODOO_API_KEY,
+              instance.database,
+              instance.userId,
+              instance.apiKey,
               model,
               'search_read',
               [domain],
@@ -117,8 +126,8 @@ export class OdooWorkSource {
       );
     return odooRecords(response.result);
   }
-  private link(model: string, id: number): string {
-    const url = this.endpoint('web');
+  private link(instance: OdooInstance, model: string, id: number): string {
+    const url = this.endpoint(instance, 'web');
     url.hash = new URLSearchParams({
       model,
       id: String(id),
@@ -126,27 +135,24 @@ export class OdooWorkSource {
     }).toString();
     return url.toString();
   }
-  async collect(): Promise<WorkSnapshot> {
-    if (!this.configured)
-      return snapshot(
-        'odoo',
-        'setup_needed',
-        [],
-        'Configure the Odoo server, database, user ID and API key.',
-      );
-    const v = this.config.values;
-    const assignee = v.ODOO_ASSIGNEE_ID || v.ODOO_USER_ID;
+  private async collectInstance(
+    instance: OdooInstance,
+    showName: boolean,
+  ): Promise<WorkSnapshot> {
+    const assignee = instance.assigneeId || instance.userId;
+    const prefix = showName ? `${instance.name}: ` : '';
     const results = await Promise.all(
       (['project.task', 'mail.activity'] as const).map(async (model) => {
         try {
           const rows =
             model === 'project.task'
               ? await this.read(
+                  instance,
                   model,
                   [
                     ['user_ids', 'in', [assignee]],
                     ['active', '=', true],
-                    ...(v.ODOO_API === 'json2'
+                    ...(instance.api === 'json2'
                       ? [['state', 'not in', ['1_done', '1_canceled']]]
                       : []),
                   ],
@@ -155,10 +161,11 @@ export class OdooWorkSource {
                     'name',
                     'date_deadline',
                     'stage_id',
-                    ...(v.ODOO_API === 'json2' ? ['state'] : []),
+                    ...(instance.api === 'json2' ? ['state'] : []),
                   ],
                 )
               : await this.read(
+                  instance,
                   model,
                   [['user_id', '=', assignee]],
                   [
@@ -191,11 +198,11 @@ export class OdooWorkSource {
                   : Number(row.id);
               return workItem(
                 'odoo',
-                `${model}:${row.id}`,
+                `${instance.name}:${model}:${row.id}`,
                 row.name || row.summary || activity || 'Assigned activity',
-                `${model === 'project.task' ? 'Assigned project task' : 'Assigned activity'}${stage ? `; ${stage}` : ''}`,
+                `${prefix}${model === 'project.task' ? 'Assigned project task' : 'Assigned activity'}${stage ? `; ${stage}` : ''}`,
                 odooTime(row.date_deadline),
-                this.link(targetModel, targetId),
+                this.link(instance, targetModel, targetId),
               );
             });
           return snapshot('odoo', 'ready', items, '', rows.length === 10);
@@ -215,8 +222,43 @@ export class OdooWorkSource {
       results.flatMap((result) => result.items),
       failed.length
         ? `Some assigned task/activity reads were unavailable. ${failed[0]!.message}`
-        : 'Assigned project tasks and activities only; access follows Odoo record rules.',
+        : '',
       results.some((result) => result.truncated),
+    );
+  }
+  async collect(): Promise<WorkSnapshot> {
+    const instances = this.instances;
+    if (!instances.length)
+      return snapshot(
+        'odoo',
+        'setup_needed',
+        [],
+        'Configure at least one Odoo server, database, user ID and API key.',
+      );
+    const showName = instances.length > 1;
+    const results = await Promise.all(
+      instances.map(async (instance) => ({
+        name: instance.name,
+        snapshot: await this.collectInstance(instance, showName),
+      })),
+    );
+    const failed = results.filter(
+      (result) => result.snapshot.status !== 'ready',
+    );
+    return snapshot(
+      'odoo',
+      failed.length
+        ? failed.length === results.length
+          ? failed[0]!.snapshot.status
+          : 'partial'
+        : 'ready',
+      results.flatMap((result) => result.snapshot.items),
+      failed.length
+        ? `${failed.map((result) => result.name).join(', ')} could not be fully read. ${failed[0]!.snapshot.message}`
+        : showName
+          ? `${instances.length} Odoo instances: assigned project tasks and activities only; access follows Odoo record rules.`
+          : 'Assigned project tasks and activities only; access follows Odoo record rules.',
+      results.some((result) => result.snapshot.truncated),
     );
   }
 }

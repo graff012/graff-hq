@@ -1,5 +1,6 @@
 import { Global, Injectable, Module } from '@nestjs/common';
 import { z } from 'zod';
+import { ConfigurationError } from '../common/errors.js';
 
 const timezone = z.string().refine((value) => {
   try {
@@ -8,22 +9,138 @@ const timezone = z.string().refine((value) => {
   } catch {
     return false;
   }
-}, 'Invalid IANA timezone');
+}, 'must be a valid IANA timezone such as Asia/Tashkent');
 const optionalSecret = z.string().default('');
+export const MAX_LIST_ENTRIES = 10;
 const jsonStrings = z
   .string()
   .default('[]')
   .transform((raw, ctx): string[] => {
+    let parsed: unknown;
     try {
-      return z.array(z.string().min(1).max(500)).max(8).parse(JSON.parse(raw));
+      parsed = JSON.parse(raw);
     } catch {
       ctx.addIssue({
         code: 'custom',
-        message: 'Expected a JSON array of at most eight strings',
+        message:
+          'is not valid JSON; expected a list like \'["owner/repository"]\'',
       });
       return z.NEVER;
     }
+    if (!Array.isArray(parsed)) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'must be a JSON array of strings',
+      });
+      return z.NEVER;
+    }
+    if (parsed.length > MAX_LIST_ENTRIES) {
+      ctx.addIssue({
+        code: 'custom',
+        message: `has ${parsed.length} entries; at most ${MAX_LIST_ENTRIES} are allowed`,
+      });
+      return z.NEVER;
+    }
+    const invalid = parsed.findIndex(
+      (entry) =>
+        typeof entry !== 'string' || entry.length < 1 || entry.length > 500,
+    );
+    if (invalid !== -1) {
+      ctx.addIssue({
+        code: 'custom',
+        message: `entry ${invalid + 1} must be a non-empty string of at most 500 characters`,
+      });
+      return z.NEVER;
+    }
+    return parsed as string[];
   });
+
+export interface OdooInstance {
+  name: string;
+  url: string;
+  database: string;
+  userId: number;
+  apiKey: string;
+  api: 'json2' | 'jsonrpc';
+  assigneeId: number;
+}
+
+export const MAX_ODOO_INSTANCES = 5;
+
+function validOdooUrl(raw: string): boolean {
+  try {
+    const url = new URL(raw);
+    return (
+      !url.username &&
+      !url.password &&
+      !url.search &&
+      !url.hash &&
+      (url.protocol === 'https:' ||
+        (url.protocol === 'http:' &&
+          ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)))
+    );
+  } catch {
+    return false;
+  }
+}
+
+const odooInstanceSchema = z.strictObject({
+  name: z
+    .string()
+    .trim()
+    .min(1)
+    .max(60)
+    .regex(
+      /^[A-Za-z0-9 ._-]+$/,
+      'may contain only letters, digits, spaces, dot, underscore and hyphen',
+    ),
+  url: z
+    .string()
+    .min(1)
+    .refine(
+      validOdooUrl,
+      'must be an HTTPS base URL without credentials, query or fragment (plain HTTP only for localhost)',
+    ),
+  database: z.string().min(1).max(200),
+  userId: z.coerce.number().int().min(1).max(2147483647),
+  apiKey: z.string().min(1).max(500),
+  api: z.enum(['json2', 'jsonrpc']).default('json2'),
+  assigneeId: z.coerce.number().int().min(0).max(2147483647).default(0),
+});
+
+const odooInstancesSchema = z
+  .array(odooInstanceSchema)
+  .max(MAX_ODOO_INSTANCES)
+  .superRefine((instances, ctx) => {
+    const seen = new Set<string>();
+    instances.forEach((instance, index) => {
+      const key = instance.name.toLowerCase();
+      if (seen.has(key))
+        ctx.addIssue({
+          code: 'custom',
+          path: [index, 'name'],
+          message: 'must be unique across Odoo instances',
+        });
+      seen.add(key);
+    });
+  });
+
+const odooInstancesJson = z
+  .string()
+  .default('[]')
+  .transform((raw, ctx): unknown => {
+    try {
+      return JSON.parse(raw);
+    } catch {
+      ctx.addIssue({
+        code: 'custom',
+        message:
+          'is not valid JSON; expected an array of Odoo instance objects',
+      });
+      return z.NEVER;
+    }
+  })
+  .pipe(odooInstancesSchema);
 const schema = z
   .object({
     NODE_ENV: z
@@ -31,10 +148,18 @@ const schema = z
       .default('development'),
     HOST: z.string().default('127.0.0.1'),
     PORT: z.coerce.number().int().min(1).max(65535).default(3000),
-    DATABASE_URL: z.url().refine((s) => /^postgres(ql)?:/.test(s)),
+    DATABASE_URL: z
+      .url()
+      .refine(
+        (s) => /^postgres(ql)?:/.test(s),
+        'must be a PostgreSQL URL such as postgresql://user:pass@host:5432/db',
+      ),
     REDIS_URL: z
       .url()
-      .refine((value) => /^rediss?:/.test(value))
+      .refine(
+        (value) => /^rediss?:/.test(value),
+        'must be a Redis URL such as redis://host:6379',
+      )
       .default('redis://localhost:56379'),
     REMINDERS_ENABLED: z
       .enum(['true', 'false'])
@@ -48,15 +173,21 @@ const schema = z
       .default(5000),
     QUEUE_PREFIX: z
       .string()
-      .regex(/^[a-zA-Z0-9_-]{1,60}$/)
+      .regex(
+        /^[a-zA-Z0-9_-]{1,60}$/,
+        'may contain only letters, digits, underscore and hyphen (1-60 characters)',
+      )
       .default('graff-hq'),
     WORK_OWNER_TELEGRAM_ID: z
       .string()
-      .regex(/^(?:[1-9]\d{0,19})?$/)
+      .regex(
+        /^(?:[1-9]\d{0,19})?$/,
+        'must be a positive numeric Telegram user ID or empty',
+      )
       .default(''),
     WORK_LOCAL_REPOS: jsonStrings.refine(
       (paths) => paths.every((path) => path.startsWith('/')),
-      'Absolute repository paths required',
+      'each entry must be an absolute path starting with /',
     ),
     WORK_REQUEST_TIMEOUT_MS: z.coerce
       .number()
@@ -82,14 +213,33 @@ const schema = z
       .string()
       .min(3)
       .max(200)
-      .regex(/^[\x20-\x7e]+$/)
+      .regex(
+        /^[\x20-\x7e]+$/,
+        'must contain only printable ASCII characters (3-200 characters)',
+      )
       .default('GRAFF-HQ/0.3'),
+    HH_ALERTS_ENABLED: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((value) => value === 'true'),
+    HH_ALERT_QUERY: z
+      .string()
+      .min(1)
+      .max(300)
+      .default('from:(hh.ru OR hh.uz) newer_than:2d'),
+    HH_ALERT_INTERVAL_MS: z.coerce
+      .number()
+      .int()
+      .min(60000)
+      .max(86400000)
+      .default(900000),
+    HH_ALERT_MAX_RESULTS: z.coerce.number().int().min(1).max(50).default(10),
     OBSIDIAN_VAULT_PATH: z
       .string()
       .default('')
       .refine(
         (path) => !path || path.startsWith('/'),
-        'Absolute vault path required',
+        'must be an absolute path starting with /, or empty',
       ),
     GITHUB_TOKEN: optionalSecret,
     GITHUB_REPOSITORIES: jsonStrings.refine(
@@ -100,32 +250,23 @@ const schema = z
               repo,
             ) && !['.', '..'].includes(repo.split('/')[1]!),
         ),
-      'Expected owner/repository identifiers',
+      'each entry must look like "owner/repository"',
     ),
     GITHUB_USERNAME: z
       .string()
-      .regex(/^(?:[a-zA-Z0-9][a-zA-Z0-9-]{0,38})?$/)
+      .regex(
+        /^(?:[a-zA-Z0-9][a-zA-Z0-9-]{0,38})?$/,
+        'must be a GitHub username (letters, digits, hyphen) or empty',
+      )
       .default(''),
+    ODOO_INSTANCES: odooInstancesJson,
     ODOO_URL: z
       .string()
       .default('')
-      .refine((raw) => {
-        if (!raw) return true;
-        try {
-          const url = new URL(raw);
-          return (
-            !url.username &&
-            !url.password &&
-            !url.search &&
-            !url.hash &&
-            (url.protocol === 'https:' ||
-              (url.protocol === 'http:' &&
-                ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)))
-          );
-        } catch {
-          return false;
-        }
-      }, 'HTTPS Odoo URL required, except local development'),
+      .refine(
+        (raw) => !raw || validOdooUrl(raw),
+        'must be an HTTPS base URL (plain HTTP is allowed only for localhost)',
+      ),
     ODOO_DATABASE: z.string().max(200).default(''),
     ODOO_USER_ID: z.coerce.number().int().min(0).max(2147483647).default(0),
     ODOO_ASSIGNEE_ID: z.coerce.number().int().min(0).max(2147483647).default(0),
@@ -135,7 +276,7 @@ const schema = z
     GOOGLE_CLIENT_SECRET: optionalSecret,
     GOOGLE_TOKEN_KEY: z
       .string()
-      .regex(/^(?:[a-f0-9]{64})?$/i)
+      .regex(/^(?:[a-f0-9]{64})?$/i, 'must be a 64-character hex key or empty')
       .default(''),
     GOOGLE_CREDENTIALS_PATH: z
       .string()
@@ -192,7 +333,7 @@ const schema = z
       ctx.addIssue({
         code: 'custom',
         path: ['TELEGRAM_BOT_TOKEN'],
-        message: 'Invalid token format',
+        message: 'must look like <numeric-id>:<token>',
       });
     }
     if (
@@ -202,7 +343,7 @@ const schema = z
       ctx.addIssue({
         code: 'custom',
         path: ['TELEGRAM_ALLOWED_USER_IDS'],
-        message: 'Allowlist required when bot enabled',
+        message: 'is required when TELEGRAM_BOT_TOKEN is set',
       });
     }
     if (
@@ -211,18 +352,55 @@ const schema = z
       ctx.addIssue({
         code: 'custom',
         path: ['TELEGRAM_ALLOWED_USER_IDS'],
-        message: 'Expected comma-separated positive integer IDs',
+        message: 'must be comma-separated positive integer Telegram user IDs',
       });
     }
   });
 
 export type Settings = z.infer<typeof schema>;
+
+function describeIssue(issue: z.core.$ZodIssue): string {
+  switch (issue.code) {
+    case 'custom':
+      return issue.message;
+    case 'invalid_type': {
+      const received = 'received' in issue ? issue.received : undefined;
+      if (received == null || received === 'undefined') return 'is required';
+      return issue.expected === 'array'
+        ? 'must be a JSON array'
+        : `must be ${issue.expected}`;
+    }
+    case 'invalid_value':
+      return `must be one of: ${issue.values.map(String).join(', ')}`;
+    case 'invalid_format':
+      return issue.format === 'url'
+        ? 'must be a valid URL'
+        : 'has an invalid format';
+    case 'too_big':
+      return issue.origin === 'array'
+        ? `must contain at most ${issue.maximum} entries`
+        : issue.origin === 'string'
+          ? `must be at most ${issue.maximum} characters`
+          : `must be at most ${issue.maximum}`;
+    case 'too_small':
+      return issue.origin === 'array'
+        ? `must contain at least ${issue.minimum} entries`
+        : issue.origin === 'string'
+          ? `must be at least ${issue.minimum} characters`
+          : `must be at least ${issue.minimum}`;
+    default:
+      return 'is invalid';
+  }
+}
+
 export function parseConfig(env: NodeJS.ProcessEnv): Settings {
   const parsed = schema.safeParse(env);
   if (!parsed.success) {
-    // Report variable names only: Zod errors can otherwise disclose input values.
-    throw new Error(
-      `Invalid configuration: ${[...new Set(parsed.error.issues.map((i) => i.path.join('.')))].join(', ')}`,
+    throw new ConfigurationError(
+      parsed.error.issues.map((issue) => ({
+        variable: issue.path.map(String).join('.') || '(root)',
+        problem: describeIssue(issue),
+      })),
     );
   }
   return parsed.data;
@@ -231,6 +409,27 @@ export function parseConfig(env: NodeJS.ProcessEnv): Settings {
 @Injectable()
 export class AppConfig {
   readonly values = parseConfig(process.env);
+  get odooInstances(): readonly OdooInstance[] {
+    if (this.values.ODOO_INSTANCES.length) return this.values.ODOO_INSTANCES;
+    const {
+      ODOO_URL: url,
+      ODOO_DATABASE: database,
+      ODOO_API_KEY: apiKey,
+      ODOO_USER_ID: userId,
+      ODOO_API: api,
+      ODOO_ASSIGNEE_ID: assigneeId,
+    } = this.values;
+    if (!url || !database || !apiKey) return [];
+    return [{ name: 'Odoo', url, database, userId, apiKey, api, assigneeId }];
+  }
+  get hhAlertsConfigured(): boolean {
+    return (
+      this.values.HH_ALERTS_ENABLED &&
+      !!this.values.GOOGLE_CLIENT_ID &&
+      !!this.values.GOOGLE_CLIENT_SECRET &&
+      !!this.values.GOOGLE_TOKEN_KEY
+    );
+  }
   get workOwnerTelegramId(): string | undefined {
     return (
       this.values.WORK_OWNER_TELEGRAM_ID ||

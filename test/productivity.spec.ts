@@ -62,8 +62,11 @@ describe('productivity dates and tool policy', () => {
     ).toThrow('INVALID_RECURRENCE');
   });
   test('all tools use strict owner-free contracts', () => {
-    expect(TOOL_DEFINITIONS).toHaveLength(16);
+    expect(TOOL_DEFINITIONS).toHaveLength(15);
     expect(validateToolAction('shell', {})).toBeNull();
+    expect(
+      validateToolAction('searchVacancies', { query: 'TypeScript' }),
+    ).toBeNull();
     expect(
       validateToolAction('createNote', {
         title: 'Idea',

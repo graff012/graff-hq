@@ -1,5 +1,5 @@
 import { Injectable, type LoggerService } from '@nestjs/common';
-import { errorCode as safeErrorCode } from './errors.js';
+import { ConfigurationError, errorCode as safeErrorCode } from './errors.js';
 
 const sensitive =
   /token|secret|password|authorization|api.?key|text|payload|prompt|content/i;
@@ -23,9 +23,20 @@ export function redact(value: unknown): unknown {
 @Injectable()
 export class JsonLogger implements LoggerService {
   private write(level: string, event: unknown, details?: unknown): void {
-    process.stdout.write(
-      `${JSON.stringify({ time: new Date().toISOString(), level, event: redact(event), details: redact(details) })}\n`,
-    );
+    const configuration = event instanceof ConfigurationError;
+    const record: Record<string, unknown> = {
+      time: new Date().toISOString(),
+      level,
+      event: configuration
+        ? {
+            errorCode: event.code,
+            message: event.summary,
+            problems: event.problems,
+          }
+        : redact(event),
+    };
+    if (!configuration) record.details = redact(details);
+    process.stdout.write(`${JSON.stringify(record)}\n`);
   }
   log(message: unknown, ...details: unknown[]): void {
     this.write('info', message, details);
@@ -43,6 +54,17 @@ export class JsonLogger implements LoggerService {
     this.write('debug', message, details);
   }
   diagnostic(event: string, error: unknown, requestId?: string): void {
+    if (error instanceof ConfigurationError) {
+      // Configuration problems are already value-free and actionable; a stack
+      // adds noise without helping the operator fix `.env`.
+      this.error(event, {
+        requestId,
+        errorCode: error.code,
+        message: error.summary,
+        problems: error.problems,
+      });
+      return;
+    }
     // Preserve stack locations without provider/database exception messages or payloads.
     const prefix =
       error instanceof Error
@@ -63,11 +85,6 @@ export class JsonLogger implements LoggerService {
       /^[A-Z0-9_]{1,80}$/.test(error.message)
         ? error.message
         : classified;
-    const configuration =
-      error instanceof Error &&
-      /^Invalid configuration: [A-Z0-9_, .]+$/.test(error.message)
-        ? error.message
-        : undefined;
-    this.error(event, { requestId, errorCode, configuration, stack });
+    this.error(event, { requestId, errorCode, stack });
   }
 }
