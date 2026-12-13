@@ -23,11 +23,10 @@ ENV NODE_ENV=production
 RUN corepack enable && corepack prepare pnpm@10.19.0 --activate && \
     apk add --no-cache ffmpeg
 
-COPY package.json pnpm-lock.yaml prisma.config.ts ./
+COPY package.json pnpm-lock.yaml ./
 COPY prisma ./prisma/
 
-RUN pnpm install --prod --frozen-lockfile && \
-    pnpm exec prisma generate
+RUN pnpm install --prod --frozen-lockfile
 
 COPY --from=builder /app/dist ./dist/
 

@@ -48,6 +48,11 @@ services:
     environment:
       - DATABASE_URL=postgresql://${POSTGRES_USER:-graffhq}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-graffhq}?schema=public
       - REDIS_URL=redis://redis:6379
+    volumes:
+      - ./data/credentials:/app/data/credentials:ro
+      # Optional mounts when running containerized with local Git repos or Obsidian:
+      # - /path/to/repo:/workspace/repo:ro
+      # - /path/to/obsidian-vault:/workspace/vault
     depends_on:
       postgres:
         condition: service_healthy

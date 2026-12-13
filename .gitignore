@@ -12,3 +12,4 @@ coverage/
 src/generated/
 .DS_Store
 data/credentials/
+codex-session-*.md
