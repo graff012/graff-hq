@@ -1,5 +1,35 @@
 # GRAFF HQ progress report
 
+## Packaging hygiene, HH alert hardening, and legacy API retirement — 2026-12-13
+
+1. **Docker & repository hygiene:** Removed dev-only `pnpm exec prisma generate` from the `Dockerfile` runner stage (the Prisma 7 ESM client is compiled into `dist/` in the builder stage), mounted `./data/credentials:/app/data/credentials:ro` in `docker-compose.yml`, excluded `data/credentials` in `.dockerignore`, and added `codex-session-*.md` to `.gitignore`.
+2. **Closed HH public API retirement (non-destructive):** Removed `searchVacancies` from `src/tools/catalog.ts` (15 typed tools total), removed `CareerAlertScheduler` polling from `TelegramRuntime`, and updated `/jobs` and `/career alerts` to redirect users to `/hhalerts` and `@hh_rabota_bot` (while keeping `/career alerts off` and existing `CareerAlert`/`CareerAlertNotice` tables intact without a destructive migration).
+3. **HH alert boundary & atomicity hardening:** Injected `Authorization` into `HhAlertService`, moved `addForwarded` onto the dispatcher's `Prisma.TransactionClient` (`tx`), enforced work-owner isolation on `/hhalerts status` and `/hhalerts scan`, wrapped `scan()` persistence and digest outbox queueing in one advisory-locked transaction, and added delivery-time `HH_ALERTS_ENABLED` / `workOwnerTelegramId` checks in `Outbox.deliverOne`. Added `test/hh-alerts.embedded.ts` covering all 10 SQL migrations on PGlite.
+4. **Verification results (executed on host):**
+   - `pnpm db:generate`, `pnpm db:validate`, `pnpm typecheck`, `pnpm lint`, `pnpm format:check`: **Passed** (0 errors).
+   - `pnpm test`: **19 suites passed, 170 tests passed**.
+   - `pnpm test:embedded`: **20 suites passed, 101 tests passed**.
+   - `pnpm db:deploy`: **All 10 migrations applied** to `graffhq`.
+   - `node scripts/verify-native.js`: **3 suites passed, 41 tests passed** against native Docker PostgreSQL 17 + Redis 7.4.
+   - `pnpm db:drill`: **Passed** (10 migrations, 5 tasks, 1 user restored and verified).
+   - `docker compose --profile app build`: **Passed** (`graff-hq-app` image built cleanly).
+   - Live Telegram, OpenAI/DeepSeek, Google (`gmail.readonly` / HH Autosearch), Odoo, GitHub, and X/Grok credential checks remain unexecuted in this session.
+
+## HeadHunter email alerts — 2026-10-31
+
+HH closed its job-seeker API on 2025-12-15; public vacancy search returned 403 from April 2026, and `dev.hh.ru` now offers only employer applications. The previously added HH OAuth/apply/chat layer was removed as unusable.
+
+Replacement: HH Autosearch email ingestion.
+
+1. HH Autosearch finds vacancies and emails them (official, no API).
+2. GRAFF HQ reads only HH alert emails through Gmail with the `gmail.readonly` scope.
+3. Vacancy links and titles are parsed, deduplicated by HH vacancy ID, stored locally, and delivered as one Telegram digest per batch.
+4. `/hhalerts` lists recent vacancies, `/hhfind` filters them, `/hhalerts scan` checks now, and `/hhalerts status` reports setup.
+5. Forwarded `@hh_rabota_bot` messages are accepted as a manual live-search bridge; other bot forwards are rejected.
+6. No HH password, token, scraping, or browser automation is used. Applying remains manual or uses HH's own account features.
+
+Verification: `pnpm typecheck`, lint and formatting passed; **19 unit suites, 170 tests**; **19 embedded suites, 97 tests**. Migration `20261031000200_hh_alerts` applied; **10 migrations** total. Live HH email ingestion was not executed because no HH Autosearch email or `gmail.readonly` consent exists yet; parsing, dedupe, Gmail querying and digest queueing were tested with fixtures.
+
 ## Native verification, containerization, compound plans and backup drill — 2026-10-29
 
 Resumed from the saved Codex session and completed open roadmap items, native verification, packaging, and disaster recovery validation:

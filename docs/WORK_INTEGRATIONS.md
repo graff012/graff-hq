@@ -57,11 +57,11 @@ Copy the path printed by Git. Edit the existing `WORK_LOCAL_REPOS` line in `.env
 WORK_LOCAL_REPOS='["/home/graff/CODE/graff-hq","/home/graff/CODE/Projects/your-project"]'
 ```
 
-Use the actual path, include at most eight repositories, and keep the JSON double quotes, commas and outer single quotes. Restart the bot and send `/work local` again. Only paths you list are read. This source reads Git status, branch and up to three commit subjects; it does not read project files or fetch from GitHub.
+Use the actual path, include at most ten repositories, and keep the JSON double quotes, commas and outer single quotes. Restart the bot and send `/work local` again. Only paths you list are read. This source reads Git status, branch and up to three commit subjects; it does not read project files or fetch from GitHub.
 
 ## 2. Connect GitHub
 
-First identify the repositories you want. For a GitHub URL such as `https://github.com/OWNER/REPOSITORY`, its identifier is `OWNER/REPOSITORY` without `.git`. You can list at most eight. The token must have access to each selected repository.
+First identify the repositories you want. For a GitHub URL such as `https://github.com/OWNER/REPOSITORY`, its identifier is `OWNER/REPOSITORY` without `.git`. You can list at most ten. The token must have access to each selected repository.
 
 1. Open [GitHub's fine-grained token page](https://github.com/settings/personal-access-tokens) and choose **Generate new token**. If needed, sign in first.
 2. Name it `GRAFF HQ`, choose an expiration, and select the **Resource owner** that owns the repositories.
@@ -106,6 +106,21 @@ You need the Odoo **base URL**, **database name**, **version**, **numeric user I
 6. Save `.env`, restart the bot, and send `/work odoo`. If it works, try `/briefing odoo`.
 
 The initial connector reads assigned project tasks and activities only. A partial result can mean the Project app is absent or the API account lacks permission for one of those models. Access depends on your Odoo deployment, subscription and record rules; a valid key alone does not guarantee access. Keys expire according to the duration selected in Odoo and must be replaced when they expire.
+
+### Multiple Odoo instances
+
+If you work in more than one Odoo database or server, set one JSON array instead of the single keys:
+
+```dotenv
+ODOO_INSTANCES='[{"name":"Polychemicals","url":"https://polychemicals.example","database":"polychemicals","userId":123,"apiKey":"key-one","api":"json2","assigneeId":0},{"name":"Second company","url":"https://odoo.example","database":"second","userId":45,"apiKey":"key-two","api":"jsonrpc"}]'
+```
+
+- Up to five instances. Names must be unique and appear in multi-instance results.
+- Each entry takes `name`, `url`, `database`, `userId`, `apiKey`, optional `api` (`json2` or `jsonrpc`, default `json2`) and optional `assigneeId`.
+- When `ODOO_INSTANCES` is non-empty, the single `ODOO_URL`, `ODOO_DATABASE`, `ODOO_USER_ID`, `ODOO_API_KEY`, `ODOO_API` and `ODOO_ASSIGNEE_ID` settings are ignored.
+- Keep the array on one line, with single quotes around the JSON and double quotes inside. Keys stay in `.env`.
+- `/work odoo` merges assigned tasks and activities from every instance. If one instance fails, the combined result is `partial` and names the affected instance.
+- `/connections` reports how many Odoo instances are configured.
 
 ## 4. Connect Gmail and Google Calendar
 
@@ -177,6 +192,7 @@ The bot may send the selected source metadata, your request, and relevant tasks/
 - **Configured but the read fails:** Check network access and the account's permissions. For GitHub, check repository spelling, token expiry and organization approval. For Odoo, check URL, database, API mode, IDs, key and model access. For Google, check API enablement, test-user access, consent and Workspace restrictions.
 - **Google helper reports `GOOGLE_CLIENT_CREDENTIALS_REQUIRED`:** Enter both Google client settings in `.env` and run the helper again.
 - **Google helper reports `GOOGLE_SIGN_IN_TIMEOUT`:** Run it again and complete the browser flow within three minutes.
+- **Google shows “Something went wrong” (`accounts.google.com/info/unknownerror`) after approving:** This is a Google testing-app session bug, not a credential error. Run the helper again and open its new URL in a private/incognito window (or sign out of Google first), then sign in with the test user during the flow. A different browser may also work.
 - **Google says access denied or app is unverified:** Check the selected Cloud project, the two enabled APIs, the OAuth audience, test-user email and consent scopes. A Workspace administrator may need to approve access.
 - **Changes do not appear immediately:** Source results are cached for 60 seconds by default; wait a minute and retry.
 

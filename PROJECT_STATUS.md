@@ -1,41 +1,44 @@
 # GRAFF HQ — current project status
 
-Updated 2026-10-29. Current code version: **0.3.0**, with completed productivity, research, career, compound planning, containerization, and native backup verification increments. Automated and native integration verification have both passed.
+Updated 2026-12-13. Current code version: **0.3.0**, with completed productivity, research, career, HH email alerts, multi-instance Odoo, compound planning, containerization, and native backup verification increments. Automated, embedded, native PostgreSQL/Redis, backup drill, and Docker production image build checks have all passed.
 
 ## Implemented
 
-| Capability           | Current behavior                                                                                                                                                         |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Telegram foundation  | Owner-only private chats, durable input/reply recovery, safe logs, health/readiness.                                                                                     |
-| Tasks                | Create, list, filter by status/date/title, and complete by number or a unique title phrase.                                                                              |
-| AI actions           | Typed tools on OpenAI or DeepSeek, including work briefings, research references and read-only career search.                                                            |
-| Notes                | Explicit text/idea capture, numbered notes, literal content preservation, private search and retrieval.                                                                  |
-| Compound plans       | Atomic multi-action proposal and confirmation (`/plan`, `/confirmplan`, `proposeTaskAndNote`) committing task and note in a single transaction with 24-hour expiry.      |
-| Reminders            | One-off, daily and weekly scheduling, listing and cancellation. PostgreSQL persists intent; BullMQ/Redis handles delayed execution and an outbox delivers notifications. |
-| Dates                | Today/tomorrow, weekdays, explicit dates, am/pm or 24-hour times, relative minutes/hours/days/weeks. Ambiguity asks for clarification.                                   |
-| Clarification        | A reminder request can continue over “tomorrow” and “9am” replies without forgetting its message.                                                                        |
-| Scheduled briefings  | Optional 08:00 morning and 19:00 evening work briefings, in the owner's timezone. Disabled by default.                                                                   |
-| Voice                | Telegram voice input through bounded OpenAI transcription and the shared AI budget; one action per message.                                                              |
-| Obsidian export      | Optional one-way Markdown export of the configured owner's saved notes into a selected local vault; never overwrites existing files.                                     |
-| Research             | Private research links, forwarded public channel posts, note-based digests and opt-in X Search. Live provider access remains unverified.                                 |
-| Career & alerts      | Private preferences, read-only HH search, opt-in daily job alerts, and evidence-based reviewable application drafts (`/draft`).                                          |
-| Vacancy tracking     | Private, owner-scoped vacancy status tracking (`/jobsave`, `/joblist`, `/jobstatus`) across `saved`, `reviewed`, `ignored`, and `applied`.                               |
-| Packaging & recovery | Multi-stage unprivileged Alpine Docker container, native Compose profile support, and verified automated native backup/restore drill (`pnpm db:drill`).                  |
+| Capability           | Current behavior                                                                                                                                                                 |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Telegram foundation  | Owner-only private chats, durable input/reply recovery, safe logs, health/readiness.                                                                                             |
+| Tasks                | Create, list, filter by status/date/title, and complete by number or a unique title phrase.                                                                                      |
+| AI actions           | 15 typed Zod tools on OpenAI or DeepSeek, including work briefings, research references, and compound plans (`searchVacancies` retired after HH closed its public API).          |
+| Notes                | Explicit text/idea capture, numbered notes, literal content preservation, private search and retrieval.                                                                          |
+| Compound plans       | Atomic multi-action proposal and confirmation (`/plan`, `/confirmplan`, `proposeTaskAndNote`) committing task and note in a single transaction with 24-hour expiry.              |
+| Reminders            | One-off, daily and weekly scheduling, listing and cancellation. PostgreSQL persists intent; BullMQ/Redis handles delayed execution and an outbox delivers notifications.         |
+| Dates                | Today/tomorrow, weekdays, explicit dates, am/pm or 24-hour times, relative minutes/hours/days/weeks. Ambiguity asks for clarification.                                           |
+| Clarification        | A reminder request can continue over “tomorrow” and “9am” replies without forgetting its message.                                                                                |
+| Scheduled briefings  | Optional 08:00 morning and 19:00 evening work briefings, in the owner's timezone. Disabled by default.                                                                           |
+| Voice                | Telegram voice input through bounded OpenAI transcription and the shared AI budget; one action per message.                                                                      |
+| Obsidian export      | Optional one-way Markdown export of the configured owner's saved notes into a selected local vault; never overwrites existing files.                                             |
+| Research             | Private research links, forwarded public channel posts, note-based digests and opt-in X Search. Live provider access remains unverified.                                         |
+| Career & alerts      | Private preferences, evidence-based drafts and vacancy tracking. HH's public search API is closed to job seekers; `/jobs` and API `/career alerts` redirect to `/hhalerts`.      |
+| HeadHunter alerts    | HH closed its job-seeker API. GRAFF HQ reads HH Autosearch emails through Gmail (`gmail.readonly`), accepts `@hh_rabota_bot` forwards, and queues deduplicated digests.          |
+| Vacancy tracking     | Private, owner-scoped vacancy status tracking (`/jobsave`, `/joblist`, `/jobstatus`) across `saved`, `reviewed`, `ignored`, and `applied`.                                       |
+| Work hub             | Read-only Local Git (up to 10), GitHub (up to 10), single or multi-instance Odoo (up to 5 via `ODOO_INSTANCES`), Gmail, and Calendar + source-linked AI briefings.               |
+| Packaging & recovery | Multi-stage unprivileged Alpine Docker container (`docker compose --profile app build` verified), `./data/credentials` mount, and native backup/restore drill (`pnpm db:drill`). |
 
-## Verification summary (October 29, 2026)
+## Verification summary (December 13, 2026)
 
-| Verification check              | Scope & environment                             | Result                                   |
-| ------------------------------- | ----------------------------------------------- | ---------------------------------------- |
-| `pnpm test`                     | Unit tests & mocked SDK contracts               | **18 suites passed, 158 tests passed**   |
-| `pnpm test:embedded`            | PGlite embedded PostgreSQL integration          | **19 suites passed, 97 tests passed**    |
-| `node scripts/verify-native.js` | Native Docker PostgreSQL 17 + Redis 7.4         | **3 suites passed, 41 tests passed**     |
-| `pnpm db:drill`                 | Native `pg_dump` & `pg_restore` drill in Docker | **Passed** (8 migrations, data verified) |
-| `pnpm db:deploy`                | Main `graffhq` database migrations              | **All 8 migrations applied**             |
-| `pnpm lint` & `format:check`    | ESLint 10 + Prettier code hygiene               | **Passed** (0 errors)                    |
+| Verification check                   | Scope & environment                             | Result                                    |
+| ------------------------------------ | ----------------------------------------------- | ----------------------------------------- |
+| `pnpm test`                          | Unit tests & mocked SDK contracts               | **19 suites passed, 170 tests passed**    |
+| `pnpm test:embedded`                 | PGlite embedded PostgreSQL integration          | **20 suites passed, 101 tests passed**    |
+| `node scripts/verify-native.js`      | Native Docker PostgreSQL 17 + Redis 7.4         | **3 suites passed, 41 tests passed**      |
+| `pnpm db:drill`                      | Native `pg_dump` & `pg_restore` drill in Docker | **Passed** (10 migrations, data verified) |
+| `pnpm db:deploy`                     | Main `graffhq` database migrations              | **All 10 migrations applied**             |
+| `docker compose --profile app build` | Multi-stage Alpine production container build   | **Passed** (`graff-hq-app` image built)   |
+| `pnpm typecheck`, `lint`, `format`   | TypeScript 5.9 + ESLint 10 + Prettier           | **Passed** (0 errors)                     |
 
 ## Work integrations
 
-All requested work categories are selected: Odoo, GitHub/local projects, Gmail and Calendar. Their read adapters and source-linked AI briefing are implemented. The current GRAFF HQ repository is the initial local allowlist entry. External accounts require credentials and consent before live access can be claimed. Run `/connections`, `/work`, or `/briefing`.
+All requested work categories are selected: Odoo (single or up to 5 instances via `ODOO_INSTANCES`), GitHub/local projects (up to 10 entries each), Gmail and Calendar. Their read adapters and source-linked AI briefing are implemented. The current GRAFF HQ repository is the initial local allowlist entry. External accounts require credentials and consent before live access can be claimed. Run `/connections`, `/work`, or `/briefing`.
 
 Gmail contributes unread headers, Calendar contributes upcoming event metadata, GitHub contributes selected issues/PRs, and Odoo contributes assigned project tasks/activities. Work snapshots are private to one configured work owner, even when other Telegram users can access the bot. Briefing synthesis has no action tools and validates record references.
 
@@ -55,7 +58,7 @@ pnpm db:drill
 pnpm start
 ```
 
-All 8 migrations are applied to `graffhq`. The native verifier exercises `graffhq_test` and an isolated test Redis namespace. The backup drill verifies disaster recovery without risking live data.
+All 10 migrations are applied to `graffhq`. The native verifier exercises `graffhq_test` and an isolated test Redis namespace. The backup drill verifies disaster recovery without risking live data.
 
 Direct Telegram messages to try after startup:
 
@@ -78,7 +81,7 @@ See [recurring reminders](docs/RECURRING_REMINDERS.md), [voice input](docs/VOICE
 1. Connect actual external work accounts (Google OAuth, Odoo, GitHub) and evaluate AI briefings against real daily workflows.
 2. Verify live Telegram voice transcription and live recurring reminder notifications on the host device.
 3. Verify live X/Grok API account access when credentials are provided.
-4. Evaluate live HeadHunter API integration and real vacancy matching with provider credentials.
+4. Set up an HH Autosearch with email notifications, re-consent Gmail read access, and verify `/hhalerts` delivery live.
 5. Deploy to VPS or containerized host with production monitoring, alerting, and automated encrypted offsite backup schedule.
 
 No external account mutations, job applications or profile edits are enabled. Telegram remains the primary interface; core domain services and tools are designed for future additional interfaces.

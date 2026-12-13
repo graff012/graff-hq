@@ -52,7 +52,9 @@ The assistant accepts one action per text or voice message, with an explicit con
 
 Use `/plan <task> | <note>` to review a task and note together and confirm before either is saved. The planned task has no deadline; see [COMPOUND_PLANS.md](docs/COMPOUND_PLANS.md).
 
-For research, use `/research add <https-url> [your note]`, `/research` or `/news` to list saved links, and `/digest research` for an on-demand digest. User-provided links are not fetched; see [RESEARCH.md](docs/RESEARCH.md). Optional on-demand [X Search](docs/X_SEARCH_ADAPTER.md) is disabled until explicitly configured. For vacancies, use `/jobs TypeScript developer` and `/career` for private preferences. Optional [job alerts](docs/CAREER_ALERTS.md), [vacancy tracking](docs/CAREER_TRACKING.md) and [application drafts](docs/CAREER_DRAFTS.md) are available. HeadHunter can block requests and has not been verified from the laptop. See [CAREER_SEARCH.md](docs/CAREER_SEARCH.md).
+For research, use `/research add <https-url> [your note]`, `/research` or `/news` to list saved links, and `/digest research` for an on-demand digest. User-provided links are not fetched; see [RESEARCH.md](docs/RESEARCH.md). Optional on-demand [X Search](docs/X_SEARCH_ADAPTER.md) is disabled until explicitly configured. HH's public vacancy API is closed to job seekers, so `/jobs` and automatic HH search are unavailable; configure HH Autosearch and use `/hhalerts` instead. Private preferences, [vacancy tracking](docs/CAREER_TRACKING.md) and [application drafts](docs/CAREER_DRAFTS.md) remain available.
+
+To have GRAFF HQ watch HeadHunter for you, configure HH **Autosearch** with email notifications, re-run `pnpm google:connect` granting Gmail read access, and use `/hhalerts`. HH's job-seeker API is closed; no HH password, token, or browser automation is used. See [HH_ALERTS.md](docs/HH_ALERTS.md).
 
 ### Notes and reminders
 

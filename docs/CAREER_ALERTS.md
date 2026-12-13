@@ -1,5 +1,7 @@
 # Optional job alerts
 
+> HH closed its job-seeker API on 2025-12-15, and public `GET /vacancies` returns 403 for unauthenticated requests. API-based `/career alerts` polling is disabled (running `/career alerts off` still cancels any legacy local setting). Use HH Autosearch with [email alerts](HH_ALERTS.md) (`/hhalerts`, `/hhfind`, or forwarding `@hh_rabota_bot`) instead.
+
 Alerts are off until you turn them on. They search HeadHunter using the words you choose and the area in `/career` (Uzbekistan by default). They never apply for jobs, contact employers or change a profile. No LLM request is needed.
 
 In your private bot chat:

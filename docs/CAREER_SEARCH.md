@@ -1,5 +1,7 @@
 # Search HeadHunter vacancies
 
+> HH closed its job-seeker API on 2025-12-15, and public `GET /vacancies` returns 403 for unauthenticated requests. The `/jobs` command and daily API-based career alerts no longer work. Use HH Autosearch with [email alerts](HH_ALERTS.md) instead.
+
 In your private GRAFF HQ Telegram chat, send:
 
 ```text
@@ -37,6 +39,6 @@ HeadHunter requires a client identity header; GRAFF HQ sends `GRAFF-HQ/0.3` by d
 HH_USER_AGENT='GRAFF-HQ/0.3 (your-email@example.com)'
 ```
 
-Replace the example email with your own. Search sends the words and chosen area to HeadHunter. HeadHunter may reject an unauthenticated request, require verification, impose limits, or be unavailable. GRAFF HQ reports that result and does not try to bypass access controls. A generic test request from the development environment received HTTP 403 on 2026-10-27; access from your laptop remains unverified.
+Replace the example email with your own. Use a real contact address: HeadHunter rejects placeholder domains such as `example.com` with `bad_user_agent`, and a bare app name without a contact address can return HTTP 403. Search sends the words and chosen area to HeadHunter. HeadHunter may reject an unauthenticated request, require verification, impose limits, or be unavailable. GRAFF HQ reports that result and does not try to bypass access controls. A generic test request from the development environment received HTTP 403 on 2026-10-27; access from your laptop remains unverified.
 
 This is the first read-only career step. Semantic AI matching, alerts, drafts and approved account actions remain future work. References: [official HeadHunter vacancy API documentation](https://github.com/hhru/api/blob/master/docs/vacancies.md), [official error reference](https://github.com/hhru/api/blob/master/docs/errors.md), and [the Uzbekistan area record](https://api.hh.ru/areas/97).
