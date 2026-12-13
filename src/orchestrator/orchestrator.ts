@@ -103,6 +103,8 @@ export class Orchestrator {
         if (
           (action.name === 'cancelReminder' &&
             !hasNumber(action.args.number)) ||
+          ((action.name === 'reopenTask' || action.name === 'editTask') &&
+            !hasNumber(action.args.number)) ||
           (action.name === 'searchNotes' &&
             action.args.number !== null &&
             !hasNumber(action.args.number))
@@ -110,6 +112,11 @@ export class Orchestrator {
           throw new UserError(
             'REFERENCE_REQUIRED',
             'Please include the saved item number in your request.',
+          );
+        if (action.name === 'editTask' && !text.includes(action.args.title))
+          throw new UserError(
+            'TASK_CONTENT_CHANGED',
+            'I could not safely preserve that new title. Use /edittask <number> <new title>.',
           );
         if (
           (action.name === 'saveResearch' &&

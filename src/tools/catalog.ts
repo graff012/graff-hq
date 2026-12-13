@@ -25,6 +25,8 @@ export const toolSchemas = {
       (value) => (value.number === null) !== (value.title === null),
       'Specify a task number or title',
     ),
+  reopenTask: z.strictObject({ number }),
+  editTask: z.strictObject({ number, title: text(300) }),
   createNote: z.strictObject({ title: text(200), content: text(4000) }),
   searchNotes: z.strictObject({
     query: text(200).nullable(),
@@ -64,6 +66,10 @@ const descriptions: Record<ToolName, string> = {
     'Read the owner’s saved tasks. Use page 1, open status, any due date and null query unless the owner requests filters. Never invent tasks or claim to list them without this tool.',
   completeTask:
     'Complete ONE task explicitly identified by the owner. Copy its number or a distinctive title phrase from their message; use null for the other field. Never guess task numbers.',
+  reopenTask:
+    'Reopen ONE completed task using its explicit owner-supplied number. Never guess task numbers.',
+  editTask:
+    'Rename ONE task using its explicit owner-supplied number and exact new title from the owner message. Never guess task numbers or invent titles.',
   createNote:
     'Save a note or idea explicitly requested by the owner. Produce a short title and copy the note content verbatim from the message, without the instruction prefix.',
   searchNotes:

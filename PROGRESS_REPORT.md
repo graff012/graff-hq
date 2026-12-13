@@ -1,5 +1,11 @@
 # GRAFF HQ progress report
 
+## Task reopen & title edit — 2026-12-13
+
+1. Added owner-scoped `TaskService.reopen()` and `TaskService.editTitle()` with strict 32-bit ID and `safeText` (`1–300` char) validation, preserving task status and deadlines.
+2. Added `/reopen <number>` and `/edittask <number> <new title>` Telegram commands and `reopenTask` / `editTask` strict Zod tools (17 typed tools total), enforcing owner-text number reference (`REFERENCE_REQUIRED`) and exact title preservation (`TASK_CONTENT_CHANGED`) in `Orchestrator`.
+3. Verification results: `pnpm typecheck`, `pnpm lint`, `pnpm format:check` passed; `pnpm test` (**19 suites, 171 tests**); `pnpm test:embedded` (**21 suites, 106 tests**, including `test/task-edit-reopen.embedded.ts`); `node scripts/verify-native.js` (**3 suites, 41 tests**).
+
 ## Packaging hygiene, HH alert hardening, and legacy API retirement — 2026-12-13
 
 1. **Docker & repository hygiene:** Removed dev-only `pnpm exec prisma generate` from the `Dockerfile` runner stage (the Prisma 7 ESM client is compiled into `dist/` in the builder stage), mounted `./data/credentials:/app/data/credentials:ro` in `docker-compose.yml`, excluded `data/credentials` in `.dockerignore`, and added `codex-session-*.md` to `.gitignore`.

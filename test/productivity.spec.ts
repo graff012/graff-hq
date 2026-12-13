@@ -62,7 +62,7 @@ describe('productivity dates and tool policy', () => {
     ).toThrow('INVALID_RECURRENCE');
   });
   test('all tools use strict owner-free contracts', () => {
-    expect(TOOL_DEFINITIONS).toHaveLength(15);
+    expect(TOOL_DEFINITIONS).toHaveLength(17);
     expect(validateToolAction('shell', {})).toBeNull();
     expect(
       validateToolAction('searchVacancies', { query: 'TypeScript' }),
@@ -81,6 +81,34 @@ describe('productivity dates and tool policy', () => {
       toolSchemas.completeTask.safeParse({ number: 1, title: 'Other' }).success,
     ).toBe(false);
     expect(validateToolAction('cancelReminder', { number: -1 })).toBeNull();
+    expect(validateToolAction('reopenTask', { number: 1 })).toEqual({
+      name: 'reopenTask',
+      args: { number: 1 },
+    });
+    expect(
+      validateToolAction('reopenTask', { number: 1, ownerId: 'victim' }),
+    ).toBeNull();
+    expect(validateToolAction('reopenTask', { number: 0 })).toBeNull();
+    expect(validateToolAction('reopenTask', { number: 2147483648 })).toBeNull();
+    expect(
+      validateToolAction('editTask', { number: 2, title: 'Updated title' }),
+    ).toEqual({
+      name: 'editTask',
+      args: { number: 2, title: 'Updated title' },
+    });
+    expect(
+      validateToolAction('editTask', {
+        number: 2,
+        title: 'Updated title',
+        ownerId: 'victim',
+      }),
+    ).toBeNull();
+    expect(
+      validateToolAction('editTask', { number: -1, title: 'Updated title' }),
+    ).toBeNull();
+    expect(
+      validateToolAction('editTask', { number: 2, title: '   ' }),
+    ).toBeNull();
   });
 });
 

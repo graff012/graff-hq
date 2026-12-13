@@ -7,8 +7,8 @@ Updated 2026-12-13. Current code version: **0.3.0**, with completed productivity
 | Capability           | Current behavior                                                                                                                                                                 |
 | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Telegram foundation  | Owner-only private chats, durable input/reply recovery, safe logs, health/readiness.                                                                                             |
-| Tasks                | Create, list, filter by status/date/title, and complete by number or a unique title phrase.                                                                                      |
-| AI actions           | 15 typed Zod tools on OpenAI or DeepSeek, including work briefings, research references, and compound plans (`searchVacancies` retired after HH closed its public API).          |
+| Tasks                | Create, list, filter by status/date/title, complete by number or unique title phrase, reopen (`/reopen`), and rename (`/edittask`).                                              |
+| AI actions           | 17 typed Zod tools on OpenAI or DeepSeek, including task reopen/edit, work briefings, research references, and compound plans (`searchVacancies` retired).                       |
 | Notes                | Explicit text/idea capture, numbered notes, literal content preservation, private search and retrieval.                                                                          |
 | Compound plans       | Atomic multi-action proposal and confirmation (`/plan`, `/confirmplan`, `proposeTaskAndNote`) committing task and note in a single transaction with 24-hour expiry.              |
 | Reminders            | One-off, daily and weekly scheduling, listing and cancellation. PostgreSQL persists intent; BullMQ/Redis handles delayed execution and an outbox delivers notifications.         |
@@ -28,8 +28,8 @@ Updated 2026-12-13. Current code version: **0.3.0**, with completed productivity
 
 | Verification check                   | Scope & environment                             | Result                                    |
 | ------------------------------------ | ----------------------------------------------- | ----------------------------------------- |
-| `pnpm test`                          | Unit tests & mocked SDK contracts               | **19 suites passed, 170 tests passed**    |
-| `pnpm test:embedded`                 | PGlite embedded PostgreSQL integration          | **20 suites passed, 101 tests passed**    |
+| `pnpm test`                          | Unit tests & mocked SDK contracts               | **19 suites passed, 171 tests passed**    |
+| `pnpm test:embedded`                 | PGlite embedded PostgreSQL integration          | **21 suites passed, 106 tests passed**    |
 | `node scripts/verify-native.js`      | Native Docker PostgreSQL 17 + Redis 7.4         | **3 suites passed, 41 tests passed**      |
 | `pnpm db:drill`                      | Native `pg_dump` & `pg_restore` drill in Docker | **Passed** (10 migrations, data verified) |
 | `pnpm db:deploy`                     | Main `graffhq` database migrations              | **All 10 migrations applied**             |

@@ -198,6 +198,46 @@ describe('orchestrator policy', () => {
     expect(provider.interpret).toHaveBeenCalledTimes(2);
     expect(budget.reserve).toHaveBeenCalledTimes(2);
   });
+  test('reopenTask and editTask require owner-referenced numbers and exact titles', async () => {
+    const { service, provider } = setup();
+    provider.interpret.mockResolvedValue({
+      proposal: {
+        kind: 'tool',
+        name: 'reopenTask',
+        args: { number: 3 },
+      },
+    });
+    expect(await service.prepare(ctx, 'Reopen task #3')).toEqual({
+      kind: 'tool',
+      action: { name: 'reopenTask', args: { number: 3 } },
+    });
+    await expect(service.prepare(ctx, 'Reopen my last task')).rejects.toThrow(
+      'REFERENCE_REQUIRED',
+    );
+
+    provider.interpret.mockResolvedValue({
+      proposal: {
+        kind: 'tool',
+        name: 'editTask',
+        args: { number: 2, title: 'Pay electricity bill' },
+      },
+    });
+    expect(
+      await service.prepare(ctx, 'Rename task 2 to Pay electricity bill'),
+    ).toEqual({
+      kind: 'tool',
+      action: {
+        name: 'editTask',
+        args: { number: 2, title: 'Pay electricity bill' },
+      },
+    });
+    await expect(
+      service.prepare(ctx, 'Rename that task to Pay electricity bill'),
+    ).rejects.toThrow('REFERENCE_REQUIRED');
+    await expect(
+      service.prepare(ctx, 'Rename task 2 to Pay water bill'),
+    ).rejects.toThrow('TASK_CONTENT_CHANGED');
+  });
   test('budget refusal prevents provider request', async () => {
     const { service, provider, budget } = setup();
     budget.reserve.mockRejectedValue(new Error('AI_BUDGET'));

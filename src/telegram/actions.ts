@@ -117,6 +117,23 @@ export class ActionExecutor {
             : await this.tasks.complete(tx, ctx.ownerId, action.args.number);
         return `Completed #${task.number}: ${task.title}`;
       }
+      case 'reopenTask': {
+        const task = await this.tasks.reopen(
+          tx,
+          ctx.ownerId,
+          action.args.number,
+        );
+        return `Reopened #${task.number}: ${task.title}${formatDeadline(task)}`;
+      }
+      case 'editTask': {
+        const task = await this.tasks.editTitle(
+          tx,
+          ctx.ownerId,
+          action.args.number,
+          action.args.title,
+        );
+        return `Updated #${task.number}: ${task.title}${formatDeadline(task)}`;
+      }
       case 'createNote': {
         const note = await this.notes.create(tx, operation, action.args);
         return `Saved note #${note.number}: ${note.title}`;

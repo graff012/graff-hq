@@ -1,13 +1,17 @@
 import { Injectable, Module } from '@nestjs/common';
+import { z } from 'zod';
 import type { Prisma, Task } from '../generated/prisma/client.js';
 import { Authorization } from '../auth/auth.js';
 import { UserError } from '../common/errors.js';
 import { DateTime } from 'luxon';
 import {
   createTaskSchema,
+  safeText,
   type Deadline,
   type RequestContext,
 } from './contracts.js';
+
+const editTitleSchema = z.string().trim().min(1).max(300).refine(safeText);
 
 @Injectable()
 export class TaskService {
@@ -172,6 +176,60 @@ export class TaskService {
         'Several tasks match. Please use /done <number> to choose one.',
       );
     return this.complete(tx, ownerId, matches[0]!.number);
+  }
+
+  async reopen(
+    tx: Prisma.TransactionClient,
+    ownerId: string,
+    number: number,
+  ): Promise<Task> {
+    await this.auth.requireOwner(tx, ownerId);
+    if (!Number.isSafeInteger(number) || number < 1 || number > 2147483647)
+      throw new UserError(
+        'INVALID_ID',
+        'Use /reopen <task-number> from /tasks done.',
+      );
+    const task = await tx.task.findUnique({
+      where: { ownerId_number: { ownerId, number } },
+    });
+    if (!task)
+      throw new UserError(
+        'NOT_FOUND',
+        'Task not found. Use /tasks all to see your task numbers.',
+      );
+    return tx.task.update({ where: { id: task.id }, data: { status: 'OPEN' } });
+  }
+
+  async editTitle(
+    tx: Prisma.TransactionClient,
+    ownerId: string,
+    number: number,
+    title: string,
+  ): Promise<Task> {
+    await this.auth.requireOwner(tx, ownerId);
+    if (!Number.isSafeInteger(number) || number < 1 || number > 2147483647)
+      throw new UserError(
+        'INVALID_ID',
+        'Use /edittask <task-number> <new title>.',
+      );
+    const parsed = editTitleSchema.safeParse(title);
+    if (!parsed.success)
+      throw new UserError(
+        'INVALID_TASK',
+        'Task title must be 1–300 characters.',
+      );
+    const task = await tx.task.findUnique({
+      where: { ownerId_number: { ownerId, number } },
+    });
+    if (!task)
+      throw new UserError(
+        'NOT_FOUND',
+        'Task not found. Use /tasks all to see your task numbers.',
+      );
+    return tx.task.update({
+      where: { id: task.id },
+      data: { title: parsed.data },
+    });
   }
 }
 
