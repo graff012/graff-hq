@@ -1,5 +1,15 @@
 # GRAFF HQ progress report
 
+## Task/note CRUD, operator alerts, unified search & inline buttons — 2026-12-14
+
+Completed four high-impact usability and observability increments using the 4-stage pipeline:
+
+1. **Complete Task & Note Editing + Safe Deletion (`14c168a`):** Added `/editdue`, `/editnote`, `/appendnote`, and 24-hour confirmed deletion (`/deletetask`, `/deletenote`, `/confirmdelete`) reusing `PendingAction` (`DeleteConfirmService`, `SAVEPOINT` atomicity), plus `editTaskDue`, `appendNote`, and `proposeDelete` Zod tools.
+2. **`/budget` Status & Proactive Operator Alerts (`3e5baf7`):** Added `AiBudget.summary()`, `OperatorAlertService` (`OpsModule`), `/budget` command + `getBudgetStatus` tool (work-owner gated), and periodic deduplicated Telegram alerts (`OPERATOR_ALERTS_ENABLED=true`) for 80%/100% monthly AI budget, Google OAuth 7-day testing token age (>= 5.5 days), and terminal failed reminders, with delivery-time `Outbox` rechecks.
+3. **Unified PostgreSQL Knowledge Search & Grounded `/ask` (`8cec8ee`):** Added `KnowledgeService` (`KnowledgeModule`), `/search <query>` + `searchKnowledge` across owner-scoped `Task`, `Note`, `ResearchItem`, and `TrackedJob`, and out-of-transaction citation-grounded `/ask <question>` + `askKnowledge` (excluding `TELEGRAM_CHANNEL` forwards from AI input, validating `T#`/`N#`/`R#`/`J#` citations, reconciling budget, with deterministic fallback).
+4. **Telegram Inline Buttons & `callback_query` Support (`f18ad04`):** Added additive 11th migration `20261214000100_inline_buttons` (`OutboundMessage.buttons`), strict allowlist `callbackDataToCommand` (`src/telegram/buttons.ts`), durable private-chat `callback_query` ingestion + `answerCallbackQuery`, one-tap buttons for `/plan`, `/deletetask`/`/deletenote`, `/tasks` completion/pagination, reminder snooze (`/snoozereminder`, `1h` / `Tomorrow 09:00`), and `/hhalerts` digest saving, plus 7-day retention cleanup of `buttons`.
+5. **Final verification (all 4 features combined):** `pnpm db:validate`, `pnpm typecheck`, `pnpm lint`, `pnpm format:check` passed; `pnpm db:deploy` applied all 11 migrations to `graffhq`; `pnpm test` (**20 suites, 181 tests**); `pnpm test:embedded` (**25 suites, 128 tests**); `node scripts/verify-native.js` (**3 suites, 41 tests**).
+
 ## Task reopen & title edit — 2026-12-13
 
 1. Added owner-scoped `TaskService.reopen()` and `TaskService.editTitle()` with strict 32-bit ID and `safeText` (`1–300` char) validation, preserving task status and deadlines.
