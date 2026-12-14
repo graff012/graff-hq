@@ -62,7 +62,7 @@ describe('productivity dates and tool policy', () => {
     ).toThrow('INVALID_RECURRENCE');
   });
   test('all tools use strict owner-free contracts', () => {
-    expect(TOOL_DEFINITIONS).toHaveLength(21);
+    expect(TOOL_DEFINITIONS).toHaveLength(23);
     expect(validateToolAction('shell', {})).toBeNull();
     expect(
       validateToolAction('searchVacancies', { query: 'TypeScript' }),
@@ -93,6 +93,28 @@ describe('productivity dates and tool policy', () => {
       name: 'getBudgetStatus',
       args: {},
     });
+    expect(validateToolAction('searchKnowledge', { query: 'odoo' })).toEqual({
+      name: 'searchKnowledge',
+      args: { query: 'odoo' },
+    });
+    expect(
+      validateToolAction('searchKnowledge', {
+        query: 'odoo',
+        ownerId: 'victim',
+      }),
+    ).toBeNull();
+    expect(
+      validateToolAction('askKnowledge', { question: 'what about odoo?' }),
+    ).toEqual({
+      name: 'askKnowledge',
+      args: { question: 'what about odoo?' },
+    });
+    expect(
+      validateToolAction('askKnowledge', {
+        question: 'what about odoo?',
+        ownerId: 'victim',
+      }),
+    ).toBeNull();
     expect(
       validateToolAction('getBudgetStatus', { ownerId: 'victim' }),
     ).toBeNull();

@@ -145,6 +145,16 @@ export class Orchestrator {
             'Please include the exact link or search terms in your request.',
           );
         if (
+          (action.name === 'searchKnowledge' &&
+            !text.toLowerCase().includes(action.args.query.toLowerCase())) ||
+          (action.name === 'askKnowledge' &&
+            !text.toLowerCase().includes(action.args.question.toLowerCase()))
+        )
+          throw new UserError(
+            'REFERENCE_REQUIRED',
+            'Please include the exact search terms or question in your request.',
+          );
+        if (
           action.name === 'proposeTaskAndNote' &&
           (!text.includes(action.args.task) || !text.includes(action.args.note))
         )

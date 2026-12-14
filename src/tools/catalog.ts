@@ -57,6 +57,8 @@ export const toolSchemas = {
   proposeTaskAndNote: z.strictObject({ task: text(300), note: text(4000) }),
   proposeDelete: z.strictObject({ entity: z.enum(['task', 'note']), number }),
   getBudgetStatus: z.strictObject({}),
+  searchKnowledge: z.strictObject({ query: text(200) }),
+  askKnowledge: z.strictObject({ question: text(200) }),
 };
 
 export type ToolName = keyof typeof toolSchemas;
@@ -106,6 +108,10 @@ const descriptions: Record<ToolName, string> = {
     'Prepare a confirmation to permanently delete ONE task or note using its explicit owner-supplied number. Never guess numbers; this only requests confirmation and never deletes immediately.',
   getBudgetStatus:
     'Show the current UTC billing month AI spend, remaining budget, and provider breakdown. Never invent spend figures.',
+  searchKnowledge:
+    'Search across the owner’s saved tasks, notes, research links, and tracked jobs. Copy the owner-supplied search terms verbatim.',
+  askKnowledge:
+    'Answer a question grounded strictly in the owner’s saved tasks, notes, research links, and tracked jobs using exact record citations. Copy the owner question verbatim.',
 };
 
 export const TOOL_DEFINITIONS = (Object.keys(toolSchemas) as ToolName[]).map(

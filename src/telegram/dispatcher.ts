@@ -44,13 +44,14 @@ import { ResearchDigestService } from '../research/digest.js';
 import { CompoundPlanService } from '../productivity/compound-plan.js';
 import { DeleteConfirmService } from '../productivity/delete-confirm.js';
 import { OperatorAlertService } from '../ops/operator-alerts.js';
+import { KnowledgeService } from '../knowledge/knowledge.js';
 import {
   decodeForwardedChannel,
   FORWARDED_RESEARCH_PREFIX,
 } from '../research/forwarded.js';
 
 const HELP =
-  'GRAFF HQ — work, tasks, reminders and notes\n/work [source] — read work sources\n/briefing [source] — AI work briefing\n/connections — connection setup status\n/budget — monthly AI spend and remaining cap\n/addtask <title> — save a task\n/plan <task> | <note> — review a task and note before creating them\n/tasks [open|done|all] [page] — list tasks\n/today — tasks due today\n/done <number> — complete a task\n/reopen <number> — reopen a completed task\n/edittask <number> <new title> — rename a task\n/editdue <number> <date|none> — change or clear a task deadline\n/deletetask <number> — confirm deleting a task\n/note <text> — save an idea or note\n/notes [search] — find notes\n/viewnote <number> — read a note\n/editnote <number> <text> — replace a note\n/appendnote <number> <text> — append to a note\n/deletenote <number> — confirm deleting a note\n/confirmdelete <id> — confirm a pending deletion\n/remind tomorrow 09:00 <message> — schedule a reminder\n/remind every day 09:00 <message> — recurring reminder\n/remind every monday 9am <message> — weekly reminder\n/reminders [all] [page] — list reminders\n/cancelreminder <number> — cancel a reminder\n/research add <https-url> [note] — save a source\n/research [search] or /news — list saved sources\n/digest research — review saved research\n/xsearch <topic> — search X when configured (paid)\n/jobs — unavailable: HH closed its public search API; use /hhalerts\n/jobsave <link> [note] — track a vacancy\n/joblist [status] — list tracked jobs\n/jobstatus <number> <status> — update your record\n/career — view and update private job preferences\n/career alerts — unavailable: HH closed its public search API; use /hhalerts\n/hhalerts — recent HH email alerts\n/hhfind <text> — filter stored HH vacancies\nForward @hh_rabota_bot — save its vacancy links\n/hhalerts scan — check HH alert emails now\n/hhalerts status — HH alert setup status\n/draft <role> | <employer> | <requirements> | <experience> — prepare a draft\n/cancel — dismiss clarification\nYou can also ask naturally or send a voice message when transcription is configured. Reminders need GRAFF HQ and Redis running.';
+  'GRAFF HQ — work, tasks, reminders and notes\n/work [source] — read work sources\n/briefing [source] — AI work briefing\n/connections — connection setup status\n/budget — monthly AI spend and remaining cap\n/search <query> — search tasks, notes, research, and jobs\n/ask <question> — cited AI answer from saved records\n/addtask <title> — save a task\n/plan <task> | <note> — review a task and note before creating them\n/tasks [open|done|all] [page] — list tasks\n/today — tasks due today\n/done <number> — complete a task\n/reopen <number> — reopen a completed task\n/edittask <number> <new title> — rename a task\n/editdue <number> <date|none> — change or clear a task deadline\n/deletetask <number> — confirm deleting a task\n/note <text> — save an idea or note\n/notes [search] — find notes\n/viewnote <number> — read a note\n/editnote <number> <text> — replace a note\n/appendnote <number> <text> — append to a note\n/deletenote <number> — confirm deleting a note\n/confirmdelete <id> — confirm a pending deletion\n/remind tomorrow 09:00 <message> — schedule a reminder\n/remind every day 09:00 <message> — recurring reminder\n/remind every monday 9am <message> — weekly reminder\n/reminders [all] [page] — list reminders\n/cancelreminder <number> — cancel a reminder\n/research add <https-url> [note] — save a source\n/research [search] or /news — list saved sources\n/digest research — review saved research\n/xsearch <topic> — search X when configured (paid)\n/jobs — unavailable: HH closed its public search API; use /hhalerts\n/jobsave <link> [note] — track a vacancy\n/joblist [status] — list tracked jobs\n/jobstatus <number> <status> — update your record\n/career — view and update private job preferences\n/career alerts — unavailable: HH closed its public search API; use /hhalerts\n/hhalerts — recent HH email alerts\n/hhfind <text> — filter stored HH vacancies\nForward @hh_rabota_bot — save its vacancy links\n/hhalerts scan — check HH alert emails now\n/hhalerts status — HH alert setup status\n/draft <role> | <employer> | <requirements> | <experience> — prepare a draft\n/cancel — dismiss clarification\nYou can also ask naturally or send a voice message when transcription is configured. Reminders need GRAFF HQ and Redis running.';
 
 function numbered(args: string, command: string): number {
   if (!/^[1-9]\d{0,9}$/.test(args) || Number(args) > 2147483647)
@@ -81,6 +82,7 @@ export class Dispatcher {
     @Optional() private readonly hhAlerts?: HhAlertService,
     @Optional() private readonly deleteConfirm?: DeleteConfirmService,
     @Optional() private readonly operatorAlerts?: OperatorAlertService,
+    @Optional() private readonly knowledge?: KnowledgeService,
   ) {}
 
   async process(key: string): Promise<void> {
@@ -318,6 +320,75 @@ export class Dispatcher {
             kind: 'reply',
             text: await this.operatorAlerts.budgetReport(ctx.ownerId),
           };
+        } catch (error) {
+          if (error instanceof UserError)
+            prepared = { kind: 'reply', text: error.friendly };
+          else throw error;
+        }
+      }
+      const searchCommand = !voiceError
+        ? /^\/search(?:@\w+)?(?:\s+([\s\S]*))?$/i.exec(text)
+        : null;
+      const searchToolQuery =
+        !voiceError &&
+        prepared?.kind === 'tool' &&
+        prepared.action.name === 'searchKnowledge'
+          ? prepared.action.args.query
+          : null;
+      if (searchCommand || searchToolQuery !== null) {
+        try {
+          if (!this.knowledge)
+            throw new UserError(
+              'KNOWLEDGE_UNAVAILABLE',
+              'Knowledge search is unavailable.',
+            );
+          const query = searchCommand
+            ? (searchCommand[1] ?? '').trim()
+            : searchToolQuery!;
+          prepared = {
+            kind: 'reply',
+            text: await this.knowledge.search(ctx.ownerId, query),
+          };
+        } catch (error) {
+          if (error instanceof UserError)
+            prepared = { kind: 'reply', text: error.friendly };
+          else throw error;
+        }
+      }
+      const askCommand = !voiceError
+        ? /^\/ask(?:@\w+)?(?:\s+([\s\S]*))?$/i.exec(text)
+        : null;
+      const askToolQuestion =
+        !voiceError &&
+        prepared?.kind === 'tool' &&
+        prepared.action.name === 'askKnowledge'
+          ? prepared.action.args.question
+          : null;
+      if (askCommand || askToolQuestion !== null) {
+        try {
+          if (!this.knowledge)
+            throw new UserError(
+              'KNOWLEDGE_UNAVAILABLE',
+              'Knowledge search is unavailable.',
+            );
+          const lease = await this.db.telegramUpdate.findUnique({
+            where: { key },
+            select: { status: true, leaseToken: true, leaseUntil: true },
+          });
+          if (
+            !lease ||
+            lease.status !== 'PROCESSING' ||
+            lease.leaseToken !== token ||
+            !lease.leaseUntil ||
+            lease.leaseUntil <= new Date()
+          )
+            throw new UserError('STALE_LEASE', 'Request is being recovered.');
+          const question = askCommand
+            ? (askCommand[1] ?? '').trim()
+            : askToolQuestion!;
+          prepared = await this.knowledge.ask(ctx, question, {
+            deadlineAt: lease.leaseUntil.getTime(),
+          });
         } catch (error) {
           if (error instanceof UserError)
             prepared = { kind: 'reply', text: error.friendly };
@@ -608,6 +679,11 @@ export class Dispatcher {
           return prepared?.kind === 'work' || prepared?.kind === 'reply'
             ? prepared.text
             : 'The work snapshot could not be prepared. Please try again.';
+        case '/search':
+        case '/ask':
+          return prepared?.kind === 'reply'
+            ? prepared.text
+            : 'Knowledge search could not be prepared. Please try again.';
         case '/start':
         case '/help':
           return HELP;

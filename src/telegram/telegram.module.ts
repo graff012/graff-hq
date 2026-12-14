@@ -18,6 +18,7 @@ import { XResearchService } from '../research/x-service.js';
 import { ResearchDigestService } from '../research/digest.js';
 import { CompoundPlanService } from '../productivity/compound-plan.js';
 import { OpsModule } from '../ops/ops.module.js';
+import { KnowledgeModule } from '../knowledge/knowledge.module.js';
 
 @Module({
   imports: [
@@ -28,6 +29,7 @@ import { OpsModule } from '../ops/ops.module.js';
     LlmModule,
     CareerModule,
     OpsModule,
+    KnowledgeModule,
   ],
   providers: [
     Inbox,

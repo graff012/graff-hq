@@ -101,6 +101,8 @@ export class ActionExecutor {
       case 'proposeTaskAndNote':
       case 'proposeDelete':
       case 'getBudgetStatus':
+      case 'searchKnowledge':
+      case 'askKnowledge':
         throw new Error('WORK_READ_MUST_BE_PREPARED_OUTSIDE_TRANSACTION');
       case 'createTask': {
         const task = await this.tasks.create(

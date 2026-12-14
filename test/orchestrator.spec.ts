@@ -313,6 +313,48 @@ describe('orchestrator policy', () => {
       'REFERENCE_REQUIRED',
     );
   });
+  test('searchKnowledge and askKnowledge require exact owner-supplied terms', async () => {
+    const { service, provider } = setup();
+    provider.interpret.mockResolvedValue({
+      proposal: {
+        kind: 'tool',
+        name: 'searchKnowledge',
+        args: { query: 'postgresql migration' },
+      },
+    });
+    expect(
+      await service.prepare(ctx, 'Search my records for PostgreSQL migration'),
+    ).toEqual({
+      kind: 'tool',
+      action: {
+        name: 'searchKnowledge',
+        args: { query: 'postgresql migration' },
+      },
+    });
+    await expect(service.prepare(ctx, 'Search my saved stuff')).rejects.toThrow(
+      'REFERENCE_REQUIRED',
+    );
+
+    provider.interpret.mockResolvedValue({
+      proposal: {
+        kind: 'tool',
+        name: 'askKnowledge',
+        args: { question: 'why did we choose pglite' },
+      },
+    });
+    expect(
+      await service.prepare(ctx, 'Ask my notes: why did we choose PGlite'),
+    ).toEqual({
+      kind: 'tool',
+      action: {
+        name: 'askKnowledge',
+        args: { question: 'why did we choose pglite' },
+      },
+    });
+    await expect(
+      service.prepare(ctx, 'Answer my question please'),
+    ).rejects.toThrow('REFERENCE_REQUIRED');
+  });
   test('budget refusal prevents provider request', async () => {
     const { service, provider, budget } = setup();
     budget.reserve.mockRejectedValue(new Error('AI_BUDGET'));

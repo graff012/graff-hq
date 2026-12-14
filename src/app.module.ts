@@ -7,6 +7,7 @@ import { TelegramModule } from './telegram/telegram.module.js';
 import { HealthController } from './health.js';
 import { ProductivityModule } from './productivity.module.js';
 import { OpsModule } from './ops/ops.module.js';
+import { KnowledgeModule } from './knowledge/knowledge.module.js';
 
 @Module({
   imports: [
@@ -16,6 +17,7 @@ import { OpsModule } from './ops/ops.module.js';
     AuthModule,
     ProductivityModule,
     OpsModule,
+    KnowledgeModule,
     TelegramModule,
   ],
   controllers: [HealthController],
