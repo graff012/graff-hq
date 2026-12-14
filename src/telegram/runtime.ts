@@ -14,6 +14,7 @@ import { Inbox } from './inbox.js';
 import { Dispatcher } from './dispatcher.js';
 import { Outbox } from './outbox.js';
 import { Retention } from './retention.js';
+import { buildTelegramInlineKeyboard } from './buttons.js';
 import { telegramStartupRead } from './startup.js';
 import { BriefingScheduler } from '../work/briefing-scheduler.js';
 import { OperatorAlertService } from '../ops/operator-alerts.js';
@@ -148,7 +149,7 @@ export class TelegramRuntime
         offset: state?.offset ?? 0,
         timeout: 25,
         limit: 100,
-        allowed_updates: ['message'],
+        allowed_updates: ['message', 'callback_query'],
       },
       this.telegramSignal,
     );
@@ -157,6 +158,13 @@ export class TelegramRuntime
     await this.lock!.query('SELECT 1');
     if (!this.active) return;
     await this.inbox.ingest(this.botId, updates);
+    for (const update of updates) {
+      if (update.callback_query) {
+        await this.bot!.api.answerCallbackQuery(update.callback_query.id).catch(
+          () => undefined,
+        );
+      }
+    }
     this.lastPoll = Date.now();
   }
   private async process(): Promise<void> {
@@ -167,11 +175,15 @@ export class TelegramRuntime
   private async deliver(): Promise<void> {
     const delivered = await this.outbox.deliverOne(
       this.botId,
-      async (chatId, text) => {
+      async (chatId, text, buttons) => {
+        const reply_markup = buildTelegramInlineKeyboard(buttons);
         await this.bot!.api.sendMessage(
           chatId,
           text,
-          { link_preview_options: { is_disabled: true } },
+          {
+            link_preview_options: { is_disabled: true },
+            ...(reply_markup ? { reply_markup } : {}),
+          },
           this.telegramSignal,
         );
       },

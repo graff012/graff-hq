@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '../generated/prisma/client.js';
 import { Database } from '../database/database.js';
 
 @Injectable()
@@ -34,7 +35,7 @@ export class Retention {
       });
       await tx.outboundMessage.updateMany({
         where: { createdAt: { lt: cutoff } },
-        data: { text: null },
+        data: { text: null, buttons: Prisma.DbNull },
       });
       await tx.outboundMessage.updateMany({
         where: {

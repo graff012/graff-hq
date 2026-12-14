@@ -8,6 +8,7 @@ import type { RequestContext } from '../tasks/contracts.js';
 import { resolveDeadline } from '../tasks/dates.js';
 import { toolSchemas } from '../tools/catalog.js';
 import { DateTime } from 'luxon';
+import { reminderButtons } from '../telegram/buttons.js';
 import { parseRecurrence } from './recurrence.js';
 
 export interface ReminderTarget {
@@ -97,6 +98,74 @@ export class ReminderService {
         recurrence: recurring?.recurrence ?? null,
         recurrenceHour: recurring?.recurrenceHour ?? null,
         recurrenceMinute: recurring?.recurrenceMinute ?? null,
+        timezone: ctx.timezone,
+        sourceKey: ctx.sourceKey,
+      },
+    });
+  }
+
+  async snooze(
+    tx: Prisma.TransactionClient,
+    ctx: RequestContext,
+    number: number,
+    preset: '1h' | 'tmrw9',
+    target: ReminderTarget,
+  ): Promise<Reminder> {
+    await this.auth.requireOwner(tx, ctx.ownerId);
+    if (!this.config.values.REMINDERS_ENABLED)
+      throw new UserError(
+        'REMINDERS_DISABLED',
+        'Reminder delivery is disabled in this installation.',
+      );
+    if (!Number.isSafeInteger(number) || number < 1 || number > 2147483647)
+      throw new UserError(
+        'INVALID_REMINDER_ID',
+        'Use /snoozereminder <number> <1h|tmrw9>.',
+      );
+    const owner = await tx.user.findUniqueOrThrow({
+      where: { id: ctx.ownerId },
+    });
+    if (target.chatId !== owner.telegramId || !target.botId)
+      throw new UserError(
+        'FORBIDDEN',
+        'Reminders can only be sent to your private chat.',
+      );
+    const source = await tx.reminder.findUnique({
+      where: { ownerId_number: { ownerId: ctx.ownerId, number } },
+    });
+    if (!source)
+      throw new UserError(
+        'NOT_FOUND',
+        'Reminder not found. Use /reminders to see your reminder numbers.',
+      );
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${ctx.ownerId}))`;
+    const existing = await tx.reminder.findUnique({
+      where: { sourceKey: ctx.sourceKey },
+    });
+    if (existing) {
+      if (existing.ownerId !== ctx.ownerId)
+        throw new UserError('FORBIDDEN', 'Access is disabled.');
+      return existing;
+    }
+    const base = DateTime.fromJSDate(ctx.receivedAt, { zone: ctx.timezone });
+    const dueAt =
+      preset === '1h'
+        ? base.plus({ hours: 1 }).toJSDate()
+        : base
+            .plus({ days: 1 })
+            .set({ hour: 9, minute: 0, second: 0, millisecond: 0 })
+            .toJSDate();
+    const updated = await tx.user.update({
+      where: { id: ctx.ownerId },
+      data: { reminderCounter: { increment: 1 } },
+    });
+    return tx.reminder.create({
+      data: {
+        ownerId: ctx.ownerId,
+        number: updated.reminderCounter,
+        ...target,
+        message: source.message,
+        dueAt,
         timezone: ctx.timezone,
         sourceKey: ctx.sourceKey,
       },
@@ -224,6 +293,10 @@ export class ReminderService {
           ownerId: reminder.ownerId,
           reminderId: id,
           text: `⏰ Reminder #${reminder.number}: ${reminder.message}\nScheduled for ${DateTime.fromJSDate(reminder.dueAt, { zone: reminder.timezone }).toFormat('yyyy-MM-dd HH:mm')} (${reminder.timezone})${late ? '\nThis reminder is arriving late.' : ''}`,
+          buttons: reminderButtons(
+            reminder.number,
+            Boolean(reminder.recurrence),
+          ) as unknown as Prisma.InputJsonValue,
         },
         update: {},
       });

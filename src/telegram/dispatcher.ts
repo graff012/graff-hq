@@ -17,6 +17,7 @@ import { JsonLogger } from '../common/logger.js';
 import type { Prisma, TelegramUpdate } from '../generated/prisma/client.js';
 import { Inbox } from './inbox.js';
 import { splitTelegramText } from './text.js';
+import { extractReplyButtons } from './buttons.js';
 import { ActionExecutor, renderTasks } from './actions.js';
 import { validateToolAction } from '../tools/catalog.js';
 import type { ReminderTarget } from '../reminders/reminders.js';
@@ -819,6 +820,21 @@ export class Dispatcher {
             },
             target,
           );
+        case '/snoozereminder': {
+          const match = /^([1-9]\d{0,9})\s+(1h|tmrw9)$/.exec(args);
+          if (!match || Number(match[1]) > 2147483647)
+            throw new UserError(
+              'INVALID_REMINDER_ID',
+              'Use /snoozereminder <number> <1h|tmrw9>.',
+            );
+          return this.actions.snoozeReminder(
+            tx,
+            ctx,
+            Number(match[1]),
+            match[2] as '1h' | 'tmrw9',
+            target,
+          );
+        }
         case '/done': {
           if (!/^[1-9]\d{0,9}$/.test(args))
             throw new UserError('INVALID_ID', 'Use /done <task-number>.');
@@ -1145,6 +1161,8 @@ export class Dispatcher {
   ): Promise<void> {
     // Ten 300-character titles plus deadlines can exceed Telegram's 4096 limit.
     const chunks = splitTelegramText(reply);
+    const buttons =
+      outcome === 'success' ? extractReplyButtons(reply) : undefined;
     for (const [index, text] of chunks.entries()) {
       await tx.outboundMessage.create({
         data: {
@@ -1153,6 +1171,10 @@ export class Dispatcher {
           ownerId: input.ownerId,
           chatId: input.chatId,
           text,
+          buttons:
+            index === chunks.length - 1 && buttons
+              ? (buttons as unknown as Prisma.InputJsonValue)
+              : undefined,
         },
       });
     }

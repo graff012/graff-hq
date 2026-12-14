@@ -78,6 +78,23 @@ export class ActionExecutor {
     return this.notes.edit(tx, ownerId, number, content);
   }
 
+  async snoozeReminder(
+    tx: Prisma.TransactionClient,
+    ctx: RequestContext,
+    number: number,
+    preset: '1h' | 'tmrw9',
+    target: ReminderTarget,
+  ): Promise<string> {
+    const reminder = await this.reminders.snooze(
+      tx,
+      ctx,
+      number,
+      preset,
+      target,
+    );
+    return `Snoozed: ${reminderLabel(reminder)}`;
+  }
+
   async execute(
     tx: Prisma.TransactionClient,
     ctx: RequestContext,

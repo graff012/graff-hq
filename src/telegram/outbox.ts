@@ -7,6 +7,7 @@ import { UserError } from '../common/errors.js';
 import { AppConfig } from '../config/config.js';
 import { nextRecurrence } from '../reminders/recurrence.js';
 import { CareerAlertService } from '../career/alerts.js';
+import { parseInlineButtons, type InlineButtonRows } from './buttons.js';
 
 @Injectable()
 export class Outbox {
@@ -19,7 +20,11 @@ export class Outbox {
   ) {}
   async deliverOne(
     botId: string,
-    send: (chatId: string, text: string) => Promise<unknown>,
+    send: (
+      chatId: string,
+      text: string,
+      buttons?: InlineButtonRows,
+    ) => Promise<unknown>,
   ): Promise<boolean> {
     const token = randomUUID();
     const rows = await this.db.$queryRaw<{ id: string }[]>`
@@ -142,7 +147,11 @@ export class Outbox {
         }
       }
       if (!message.text) throw new Error('EXPIRED_REPLY');
-      await send(message.chatId, message.text);
+      await send(
+        message.chatId,
+        message.text,
+        parseInlineButtons(message.buttons),
+      );
       await this.setResult(
         message.id,
         token,

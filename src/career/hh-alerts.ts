@@ -9,6 +9,7 @@ import { JsonLogger } from '../common/logger.js';
 import { GoogleWorkSource } from '../work/google.js';
 import { parseHhAlertEmail, parseHhVacancyText } from './hh-alert-parse.js';
 import { forwardedHhText, type HhForwarded } from './hh-forwarded.js';
+import { hhDigestButtons } from '../telegram/buttons.js';
 
 const MAX_DIGEST_ITEMS = 8;
 
@@ -256,6 +257,9 @@ export class HhAlertService {
               ownerId: owner.id,
               chatId: owner.telegramId,
               text,
+              buttons: hhDigestButtons(
+                pending,
+              ) as unknown as Prisma.InputJsonValue,
             },
           });
         }

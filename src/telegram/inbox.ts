@@ -14,6 +14,7 @@ import {
   encodeForwardedHh,
   HH_FORWARDED_PREFIX,
 } from '../career/hh-forwarded.js';
+import { callbackDataToCommand } from './buttons.js';
 
 @Injectable()
 export class Inbox {
@@ -28,39 +29,63 @@ export class Inbox {
     await this.db.$transaction(async (tx) => {
       for (const update of updates) {
         const message = update.message;
-        if (
-          !message?.from ||
-          !this.auth.permits(String(message.from.id), message.chat.type)
-        )
+        const cq = !message ? update.callback_query : undefined;
+        let fromId: string;
+        let chatId: string;
+        let text: string;
+        let receivedAt: Date;
+        if (message) {
+          if (
+            !message.from ||
+            !this.auth.permits(String(message.from.id), message.chat.type)
+          )
+            continue;
+          // Only a public channel text forward becomes research data. Other
+          // forwards remain unsupported and no forwarded text reaches the model.
+          text = message.forward_origin
+            ? (encodeForwardedChannel(message.forward_origin, message.text) ??
+              encodeForwardedHh(
+                message.forward_origin,
+                message.text,
+                message.entities,
+              ) ??
+              '/unsupported')
+            : message.voice
+              ? voiceMetadata(
+                  message.voice.file_id,
+                  message.voice.duration,
+                  message.voice.file_size,
+                )
+              : message.text?.trimStart().startsWith(VOICE_PREFIX) ||
+                  message.text
+                    ?.trimStart()
+                    .startsWith(FORWARDED_RESEARCH_PREFIX) ||
+                  message.text?.trimStart().startsWith(HH_FORWARDED_PREFIX) ||
+                  message.text?.trim() === VOICE_REJECTED
+                ? '/unsupported'
+                : (message.text ?? '/unsupported');
+          fromId = String(message.from.id);
+          chatId = String(message.chat.id);
+          receivedAt = new Date(message.date * 1000);
+        } else if (cq) {
+          if (
+            !cq.from ||
+            cq.message?.chat?.type !== 'private' ||
+            String(cq.message.chat.id) !== String(cq.from.id) ||
+            !this.auth.permits(String(cq.from.id), 'private')
+          )
+            continue;
+          fromId = String(cq.from.id);
+          chatId = String(cq.message.chat.id);
+          text = callbackDataToCommand(cq.data ?? '') ?? '/unsupported';
+          receivedAt = new Date();
+        } else {
           continue;
-        // Only a public channel text forward becomes research data. Other
-        // forwards remain unsupported and no forwarded text reaches the model.
-        const text = message.forward_origin
-          ? (encodeForwardedChannel(message.forward_origin, message.text) ??
-            encodeForwardedHh(
-              message.forward_origin,
-              message.text,
-              message.entities,
-            ) ??
-            '/unsupported')
-          : message.voice
-            ? voiceMetadata(
-                message.voice.file_id,
-                message.voice.duration,
-                message.voice.file_size,
-              )
-            : message.text?.trimStart().startsWith(VOICE_PREFIX) ||
-                message.text
-                  ?.trimStart()
-                  .startsWith(FORWARDED_RESEARCH_PREFIX) ||
-                message.text?.trimStart().startsWith(HH_FORWARDED_PREFIX) ||
-                message.text?.trim() === VOICE_REJECTED
-              ? '/unsupported'
-              : (message.text ?? '/unsupported');
+        }
         const owner = await tx.user.upsert({
-          where: { telegramId: String(message.from.id) },
+          where: { telegramId: fromId },
           create: {
-            telegramId: String(message.from.id),
+            telegramId: fromId,
             timezone: this.config.values.TZ,
           },
           update: {},
@@ -81,9 +106,9 @@ export class Inbox {
             botId,
             updateId: update.update_id,
             ownerId: owner.id,
-            chatId: String(message.chat.id),
+            chatId,
             text: count >= 20 ? '/rate-limited' : text.slice(0, 4097),
-            receivedAt: new Date(message.date * 1000),
+            receivedAt,
           },
         });
       }

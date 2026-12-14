@@ -148,6 +148,7 @@ model OutboundMessage {
   ownerId       String     @db.Uuid
   chatId        String
   text          String?
+  buttons       Json?
   status        WorkStatus @default(PENDING)
   attempts      Int        @default(0)
   leaseUntil    DateTime?  @db.Timestamptz(3)
