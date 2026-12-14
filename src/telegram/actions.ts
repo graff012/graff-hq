@@ -1,5 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import type { Prisma, Task, Reminder } from '../generated/prisma/client.js';
+import type {
+  Prisma,
+  Task,
+  Reminder,
+  Note,
+} from '../generated/prisma/client.js';
 import type { RequestContext } from '../tasks/contracts.js';
 import type { ToolAction } from '../tools/catalog.js';
 import { TaskService } from '../tasks/tasks.js';
@@ -8,7 +13,11 @@ import {
   ReminderService,
   type ReminderTarget,
 } from '../reminders/reminders.js';
-import { formatDeadline, resolveDeadline } from '../tasks/dates.js';
+import {
+  NO_DEADLINE,
+  formatDeadline,
+  resolveDeadline,
+} from '../tasks/dates.js';
 import { DateTime } from 'luxon';
 
 const reminderStatuses: Record<Reminder['status'], string> = {
@@ -60,6 +69,15 @@ export class ActionExecutor {
     private readonly reminders: ReminderService,
   ) {}
 
+  async editNote(
+    tx: Prisma.TransactionClient,
+    ownerId: string,
+    number: number,
+    content: string,
+  ): Promise<Note> {
+    return this.notes.edit(tx, ownerId, number, content);
+  }
+
   async execute(
     tx: Prisma.TransactionClient,
     ctx: RequestContext,
@@ -81,6 +99,7 @@ export class ActionExecutor {
       case 'searchResearch':
       case 'getResearchDigest':
       case 'proposeTaskAndNote':
+      case 'proposeDelete':
         throw new Error('WORK_READ_MUST_BE_PREPARED_OUTSIDE_TRANSACTION');
       case 'createTask': {
         const task = await this.tasks.create(
@@ -134,9 +153,35 @@ export class ActionExecutor {
         );
         return `Updated #${task.number}: ${task.title}${formatDeadline(task)}`;
       }
+      case 'editTaskDue': {
+        const deadline =
+          action.args.dueExpression === null
+            ? NO_DEADLINE
+            : resolveDeadline(
+                action.args.dueExpression,
+                ctx.receivedAt,
+                ctx.timezone,
+              );
+        const task = await this.tasks.editDue(
+          tx,
+          ctx.ownerId,
+          action.args.number,
+          deadline,
+        );
+        return `Updated #${task.number}: ${task.title}${formatDeadline(task) || ' (no deadline)'}`;
+      }
       case 'createNote': {
         const note = await this.notes.create(tx, operation, action.args);
         return `Saved note #${note.number}: ${note.title}`;
+      }
+      case 'appendNote': {
+        const note = await this.notes.append(
+          tx,
+          ctx.ownerId,
+          action.args.number,
+          action.args.content,
+        );
+        return `Appended to note #${note.number}: ${note.title}`;
       }
       case 'searchNotes': {
         const notes = await this.notes.search(tx, ctx.ownerId, action.args);

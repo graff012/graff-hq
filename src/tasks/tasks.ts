@@ -231,6 +231,59 @@ export class TaskService {
       data: { title: parsed.data },
     });
   }
+
+  async editDue(
+    tx: Prisma.TransactionClient,
+    ownerId: string,
+    number: number,
+    deadline: Deadline,
+  ): Promise<Task> {
+    await this.auth.requireOwner(tx, ownerId);
+    if (!Number.isSafeInteger(number) || number < 1 || number > 2147483647)
+      throw new UserError(
+        'INVALID_ID',
+        'Use /editdue <task-number> <date|none>.',
+      );
+    const task = await tx.task.findUnique({
+      where: { ownerId_number: { ownerId, number } },
+    });
+    if (!task)
+      throw new UserError(
+        'NOT_FOUND',
+        'Task not found. Use /tasks all to see your task numbers.',
+      );
+    return tx.task.update({
+      where: { id: task.id },
+      data: {
+        dueKind: deadline.dueKind,
+        dueDate: deadline.dueDate,
+        dueAt: deadline.dueAt,
+        dueTimezone: deadline.dueTimezone,
+      },
+    });
+  }
+
+  async delete(
+    tx: Prisma.TransactionClient,
+    ownerId: string,
+    number: number,
+  ): Promise<Task> {
+    await this.auth.requireOwner(tx, ownerId);
+    if (!Number.isSafeInteger(number) || number < 1 || number > 2147483647)
+      throw new UserError(
+        'INVALID_ID',
+        'Use /deletetask <task-number> from /tasks all.',
+      );
+    const task = await tx.task.findUnique({
+      where: { ownerId_number: { ownerId, number } },
+    });
+    if (!task)
+      throw new UserError(
+        'NOT_FOUND',
+        'Task not found. Use /tasks all to see your task numbers.',
+      );
+    return tx.task.delete({ where: { id: task.id } });
+  }
 }
 
 @Module({ providers: [TaskService], exports: [TaskService] })

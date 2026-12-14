@@ -238,6 +238,81 @@ describe('orchestrator policy', () => {
       service.prepare(ctx, 'Rename task 2 to Pay water bill'),
     ).rejects.toThrow('TASK_CONTENT_CHANGED');
   });
+  test('editTaskDue, appendNote, and proposeDelete enforce owner-referenced numbers and verbatim spans', async () => {
+    const { service, provider } = setup();
+    provider.interpret.mockResolvedValue({
+      proposal: {
+        kind: 'tool',
+        name: 'editTaskDue',
+        args: { number: 4, dueExpression: 'tomorrow 14:00' },
+      },
+    });
+    expect(
+      await service.prepare(ctx, 'Move task #4 to tomorrow 14:00'),
+    ).toEqual({
+      kind: 'tool',
+      action: {
+        name: 'editTaskDue',
+        args: { number: 4, dueExpression: 'tomorrow 14:00' },
+      },
+    });
+    await expect(
+      service.prepare(ctx, 'Move that task to tomorrow 14:00'),
+    ).rejects.toThrow('REFERENCE_REQUIRED');
+    await expect(service.prepare(ctx, 'Move task 4 to Friday')).rejects.toThrow(
+      'INVENTED_DATE',
+    );
+
+    provider.interpret.mockResolvedValue({
+      proposal: {
+        kind: 'tool',
+        name: 'editTaskDue',
+        args: { number: 4, dueExpression: null },
+      },
+    });
+    expect(await service.prepare(ctx, 'Clear deadline on task 4')).toEqual({
+      kind: 'tool',
+      action: { name: 'editTaskDue', args: { number: 4, dueExpression: null } },
+    });
+
+    provider.interpret.mockResolvedValue({
+      proposal: {
+        kind: 'tool',
+        name: 'appendNote',
+        args: { number: 2, content: 'remember to bring ID' },
+      },
+    });
+    expect(
+      await service.prepare(ctx, 'Add to note 2: remember to bring ID'),
+    ).toEqual({
+      kind: 'tool',
+      action: {
+        name: 'appendNote',
+        args: { number: 2, content: 'remember to bring ID' },
+      },
+    });
+    await expect(
+      service.prepare(ctx, 'Add to my note: remember to bring ID'),
+    ).rejects.toThrow('REFERENCE_REQUIRED');
+    await expect(
+      service.prepare(ctx, 'Add to note 2: different text'),
+    ).rejects.toThrow('NOTE_CONTENT_CHANGED');
+
+    provider.interpret.mockResolvedValue({
+      proposal: {
+        kind: 'tool',
+        name: 'proposeDelete',
+        args: { entity: 'task', number: 5 },
+      },
+    });
+    expect(await service.prepare(ctx, 'Delete task #5')).toEqual({
+      kind: 'tool',
+      action: { name: 'proposeDelete', args: { entity: 'task', number: 5 } },
+    });
+    await expect(service.prepare(ctx, 'Delete that task')).rejects.toThrow(
+      'REFERENCE_REQUIRED',
+    );
+  });
   test('budget refusal prevents provider request', async () => {
     const { service, provider, budget } = setup();
     budget.reserve.mockRejectedValue(new Error('AI_BUDGET'));

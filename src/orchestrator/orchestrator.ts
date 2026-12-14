@@ -103,7 +103,11 @@ export class Orchestrator {
         if (
           (action.name === 'cancelReminder' &&
             !hasNumber(action.args.number)) ||
-          ((action.name === 'reopenTask' || action.name === 'editTask') &&
+          ((action.name === 'reopenTask' ||
+            action.name === 'editTask' ||
+            action.name === 'editTaskDue' ||
+            action.name === 'appendNote' ||
+            action.name === 'proposeDelete') &&
             !hasNumber(action.args.number)) ||
           (action.name === 'searchNotes' &&
             action.args.number !== null &&
@@ -117,6 +121,15 @@ export class Orchestrator {
           throw new UserError(
             'TASK_CONTENT_CHANGED',
             'I could not safely preserve that new title. Use /edittask <number> <new title>.',
+          );
+        if (
+          action.name === 'editTaskDue' &&
+          action.args.dueExpression !== null &&
+          !text.toLowerCase().includes(action.args.dueExpression.toLowerCase())
+        )
+          throw new UserError(
+            'INVENTED_DATE',
+            'Please specify the due date directly, or use /editdue <number> <date|none>.',
           );
         if (
           (action.name === 'saveResearch' &&
@@ -139,7 +152,10 @@ export class Orchestrator {
             'PLAN_CONTENT_CHANGED',
             'Please state the task and note directly, or use /plan <task> | <note>.',
           );
-        if (action.name === 'createNote' && !text.includes(action.args.content))
+        if (
+          (action.name === 'createNote' || action.name === 'appendNote') &&
+          !text.includes(action.args.content)
+        )
           throw new UserError(
             'NOTE_CONTENT_CHANGED',
             'I could not safely preserve that note. Use /note <text> to save it exactly.',

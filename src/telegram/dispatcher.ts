@@ -42,13 +42,14 @@ import {
 import { XResearchService } from '../research/x-service.js';
 import { ResearchDigestService } from '../research/digest.js';
 import { CompoundPlanService } from '../productivity/compound-plan.js';
+import { DeleteConfirmService } from '../productivity/delete-confirm.js';
 import {
   decodeForwardedChannel,
   FORWARDED_RESEARCH_PREFIX,
 } from '../research/forwarded.js';
 
 const HELP =
-  'GRAFF HQ — work, tasks, reminders and notes\n/work [source] — read work sources\n/briefing [source] — AI work briefing\n/connections — connection setup status\n/addtask <title> — save a task\n/plan <task> | <note> — review a task and note before creating them\n/tasks [open|done|all] [page] — list tasks\n/today — tasks due today\n/done <number> — complete a task\n/reopen <number> — reopen a completed task\n/edittask <number> <new title> — rename a task\n/note <text> — save an idea or note\n/notes [search] — find notes\n/viewnote <number> — read a note\n/remind tomorrow 09:00 <message> — schedule a reminder\n/remind every day 09:00 <message> — recurring reminder\n/remind every monday 9am <message> — weekly reminder\n/reminders [all] [page] — list reminders\n/cancelreminder <number> — cancel a reminder\n/research add <https-url> [note] — save a source\n/research [search] or /news — list saved sources\n/digest research — review saved research\n/xsearch <topic> — search X when configured (paid)\n/jobs — unavailable: HH closed its public search API; use /hhalerts\n/jobsave <link> [note] — track a vacancy\n/joblist [status] — list tracked jobs\n/jobstatus <number> <status> — update your record\n/career — view and update private job preferences\n/career alerts — unavailable: HH closed its public search API; use /hhalerts\n/hhalerts — recent HH email alerts\n/hhfind <text> — filter stored HH vacancies\nForward @hh_rabota_bot — save its vacancy links\n/hhalerts scan — check HH alert emails now\n/hhalerts status — HH alert setup status\n/draft <role> | <employer> | <requirements> | <experience> — prepare a draft\n/cancel — dismiss clarification\nYou can also ask naturally or send a voice message when transcription is configured. Reminders need GRAFF HQ and Redis running.';
+  'GRAFF HQ — work, tasks, reminders and notes\n/work [source] — read work sources\n/briefing [source] — AI work briefing\n/connections — connection setup status\n/addtask <title> — save a task\n/plan <task> | <note> — review a task and note before creating them\n/tasks [open|done|all] [page] — list tasks\n/today — tasks due today\n/done <number> — complete a task\n/reopen <number> — reopen a completed task\n/edittask <number> <new title> — rename a task\n/editdue <number> <date|none> — change or clear a task deadline\n/deletetask <number> — confirm deleting a task\n/note <text> — save an idea or note\n/notes [search] — find notes\n/viewnote <number> — read a note\n/editnote <number> <text> — replace a note\n/appendnote <number> <text> — append to a note\n/deletenote <number> — confirm deleting a note\n/confirmdelete <id> — confirm a pending deletion\n/remind tomorrow 09:00 <message> — schedule a reminder\n/remind every day 09:00 <message> — recurring reminder\n/remind every monday 9am <message> — weekly reminder\n/reminders [all] [page] — list reminders\n/cancelreminder <number> — cancel a reminder\n/research add <https-url> [note] — save a source\n/research [search] or /news — list saved sources\n/digest research — review saved research\n/xsearch <topic> — search X when configured (paid)\n/jobs — unavailable: HH closed its public search API; use /hhalerts\n/jobsave <link> [note] — track a vacancy\n/joblist [status] — list tracked jobs\n/jobstatus <number> <status> — update your record\n/career — view and update private job preferences\n/career alerts — unavailable: HH closed its public search API; use /hhalerts\n/hhalerts — recent HH email alerts\n/hhfind <text> — filter stored HH vacancies\nForward @hh_rabota_bot — save its vacancy links\n/hhalerts scan — check HH alert emails now\n/hhalerts status — HH alert setup status\n/draft <role> | <employer> | <requirements> | <experience> — prepare a draft\n/cancel — dismiss clarification\nYou can also ask naturally or send a voice message when transcription is configured. Reminders need GRAFF HQ and Redis running.';
 
 function numbered(args: string, command: string): number {
   if (!/^[1-9]\d{0,9}$/.test(args) || Number(args) > 2147483647)
@@ -77,6 +78,7 @@ export class Dispatcher {
     @Optional() private readonly careerTracking?: CareerTrackingService,
     @Optional() private readonly compoundPlan?: CompoundPlanService,
     @Optional() private readonly hhAlerts?: HhAlertService,
+    @Optional() private readonly deleteConfirm?: DeleteConfirmService,
   ) {}
 
   async process(key: string): Promise<void> {
@@ -743,6 +745,88 @@ export class Dispatcher {
           );
           return `Updated #${task.number}: ${task.title}${formatDeadline(task)}`;
         }
+        case '/editdue': {
+          const match = /^([1-9]\d{0,9})\s+([\s\S]+)$/.exec(args);
+          if (!match || Number(match[1]) > 2147483647)
+            throw new UserError(
+              'INVALID_EDIT',
+              'Use /editdue <number> <date|none>.',
+            );
+          const dueArg = match[2]!.trim();
+          const deadline = /^(?:none|clear)$/i.test(dueArg)
+            ? NO_DEADLINE
+            : resolveDeadline(dueArg, ctx.receivedAt, ctx.timezone);
+          const task = await this.tasks.editDue(
+            tx,
+            ctx.ownerId,
+            Number(match[1]),
+            deadline,
+          );
+          return `Updated #${task.number}: ${task.title}${formatDeadline(task) || ' (no deadline)'}`;
+        }
+        case '/editnote': {
+          const match = /^([1-9]\d{0,9})\s+([\s\S]+)$/.exec(args);
+          if (!match || Number(match[1]) > 2147483647)
+            throw new UserError(
+              'INVALID_EDIT',
+              'Use /editnote <number> <new text>.',
+            );
+          const note = await this.actions.editNote(
+            tx,
+            ctx.ownerId,
+            Number(match[1]),
+            match[2]!,
+          );
+          return `Updated note #${note.number}: ${note.title}`;
+        }
+        case '/appendnote': {
+          const match = /^([1-9]\d{0,9})\s+([\s\S]+)$/.exec(args);
+          if (!match || Number(match[1]) > 2147483647)
+            throw new UserError(
+              'INVALID_EDIT',
+              'Use /appendnote <number> <text>.',
+            );
+          return this.actions.execute(
+            tx,
+            ctx,
+            {
+              name: 'appendNote',
+              args: { number: Number(match[1]), content: match[2]! },
+            },
+            target,
+          );
+        }
+        case '/deletetask':
+          if (!this.deleteConfirm)
+            throw new UserError(
+              'DELETE_UNAVAILABLE',
+              'Delete confirmation is unavailable.',
+            );
+          return this.deleteConfirm.propose(
+            tx,
+            ctx,
+            'task',
+            numbered(args, '/deletetask'),
+          );
+        case '/deletenote':
+          if (!this.deleteConfirm)
+            throw new UserError(
+              'DELETE_UNAVAILABLE',
+              'Delete confirmation is unavailable.',
+            );
+          return this.deleteConfirm.propose(
+            tx,
+            ctx,
+            'note',
+            numbered(args, '/deletenote'),
+          );
+        case '/confirmdelete':
+          if (!this.deleteConfirm)
+            throw new UserError(
+              'DELETE_UNAVAILABLE',
+              'Delete confirmation is unavailable.',
+            );
+          return this.deleteConfirm.confirm(tx, ctx, args);
         case '/cancel':
           await tx.pendingAction.deleteMany({
             where: { ownerId: ctx.ownerId },
@@ -875,6 +959,19 @@ export class Dispatcher {
         tx,
         ctx,
         `${prepared.action.args.task} | ${prepared.action.args.note}`,
+      );
+    }
+    if (prepared.kind === 'tool' && prepared.action.name === 'proposeDelete') {
+      if (!this.deleteConfirm)
+        throw new UserError(
+          'DELETE_UNAVAILABLE',
+          'Delete confirmation is unavailable.',
+        );
+      return this.deleteConfirm.propose(
+        tx,
+        ctx,
+        prepared.action.args.entity,
+        prepared.action.args.number,
       );
     }
     if (

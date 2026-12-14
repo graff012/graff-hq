@@ -62,7 +62,7 @@ describe('productivity dates and tool policy', () => {
     ).toThrow('INVALID_RECURRENCE');
   });
   test('all tools use strict owner-free contracts', () => {
-    expect(TOOL_DEFINITIONS).toHaveLength(17);
+    expect(TOOL_DEFINITIONS).toHaveLength(20);
     expect(validateToolAction('shell', {})).toBeNull();
     expect(
       validateToolAction('searchVacancies', { query: 'TypeScript' }),
@@ -108,6 +108,69 @@ describe('productivity dates and tool policy', () => {
     ).toBeNull();
     expect(
       validateToolAction('editTask', { number: 2, title: '   ' }),
+    ).toBeNull();
+    expect(
+      validateToolAction('editTaskDue', {
+        number: 2,
+        dueExpression: 'tomorrow 14:00',
+      }),
+    ).toEqual({
+      name: 'editTaskDue',
+      args: { number: 2, dueExpression: 'tomorrow 14:00' },
+    });
+    expect(
+      validateToolAction('editTaskDue', { number: 2, dueExpression: null }),
+    ).toEqual({
+      name: 'editTaskDue',
+      args: { number: 2, dueExpression: null },
+    });
+    expect(
+      validateToolAction('editTaskDue', {
+        number: 2,
+        dueExpression: 'tomorrow',
+        ownerId: 'victim',
+      }),
+    ).toBeNull();
+    expect(
+      validateToolAction('editTaskDue', {
+        number: 0,
+        dueExpression: 'tomorrow',
+      }),
+    ).toBeNull();
+    expect(
+      validateToolAction('appendNote', { number: 3, content: 'Extra line' }),
+    ).toEqual({
+      name: 'appendNote',
+      args: { number: 3, content: 'Extra line' },
+    });
+    expect(
+      validateToolAction('appendNote', {
+        number: 3,
+        content: 'Extra line',
+        ownerId: 'victim',
+      }),
+    ).toBeNull();
+    expect(
+      validateToolAction('appendNote', { number: -1, content: 'Extra line' }),
+    ).toBeNull();
+    expect(
+      validateToolAction('proposeDelete', { entity: 'task', number: 1 }),
+    ).toEqual({
+      name: 'proposeDelete',
+      args: { entity: 'task', number: 1 },
+    });
+    expect(
+      validateToolAction('proposeDelete', {
+        entity: 'note',
+        number: 2,
+        ownerId: 'victim',
+      }),
+    ).toBeNull();
+    expect(
+      validateToolAction('proposeDelete', { entity: 'reminder', number: 1 }),
+    ).toBeNull();
+    expect(
+      validateToolAction('proposeDelete', { entity: 'task', number: 0 }),
     ).toBeNull();
   });
 });

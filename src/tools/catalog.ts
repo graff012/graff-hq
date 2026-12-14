@@ -27,7 +27,9 @@ export const toolSchemas = {
     ),
   reopenTask: z.strictObject({ number }),
   editTask: z.strictObject({ number, title: text(300) }),
+  editTaskDue: z.strictObject({ number, dueExpression: text(100).nullable() }),
   createNote: z.strictObject({ title: text(200), content: text(4000) }),
+  appendNote: z.strictObject({ number, content: text(4000) }),
   searchNotes: z.strictObject({
     query: text(200).nullable(),
     number: number.nullable(),
@@ -53,6 +55,7 @@ export const toolSchemas = {
   }),
   getResearchDigest: z.strictObject({}),
   proposeTaskAndNote: z.strictObject({ task: text(300), note: text(4000) }),
+  proposeDelete: z.strictObject({ entity: z.enum(['task', 'note']), number }),
 };
 
 export type ToolName = keyof typeof toolSchemas;
@@ -70,8 +73,12 @@ const descriptions: Record<ToolName, string> = {
     'Reopen ONE completed task using its explicit owner-supplied number. Never guess task numbers.',
   editTask:
     'Rename ONE task using its explicit owner-supplied number and exact new title from the owner message. Never guess task numbers or invent titles.',
+  editTaskDue:
+    'Change or clear the deadline of ONE task using its explicit owner-supplied number. Copy the exact date/time expression verbatim from the message, or use null to clear the deadline. Never guess task numbers or invent dates.',
   createNote:
     'Save a note or idea explicitly requested by the owner. Produce a short title and copy the note content verbatim from the message, without the instruction prefix.',
+  appendNote:
+    'Append text to ONE existing note using its explicit owner-supplied number. Copy the appended text verbatim from the owner message. Never guess note numbers.',
   searchNotes:
     'Read or search saved notes. Use null query and null number to list recent notes. Copy an explicit note number when requested; otherwise search an owner-supplied phrase. Default page is 1.',
   createReminder:
@@ -94,6 +101,8 @@ const descriptions: Record<ToolName, string> = {
     'Summarize the owner’s previously saved research notes with links. Use only when the owner explicitly asks for a research digest or priorities for saved research. Source pages are not fetched.',
   proposeTaskAndNote:
     'When the owner explicitly requests both one task and one note, propose both for review. Copy each exact text span from the user request. The task will have no deadline. This tool only prepares a plan; the owner must confirm before anything is saved.',
+  proposeDelete:
+    'Prepare a confirmation to permanently delete ONE task or note using its explicit owner-supplied number. Never guess numbers; this only requests confirmation and never deletes immediately.',
 };
 
 export const TOOL_DEFINITIONS = (Object.keys(toolSchemas) as ToolName[]).map(
