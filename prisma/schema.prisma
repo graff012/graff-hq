@@ -58,6 +58,7 @@ model User {
   trackedJobs TrackedJob[]
   hhAlertMessages HhAlertMessage[]
   hhAlertVacancies HhAlertVacancy[]
+  youtubeAudioJobs YoutubeAudioJob[]
 }
 
 model Task {
@@ -302,4 +303,30 @@ model AiUsage {
   createdAt    DateTime @default(now()) @db.Timestamptz(3)
 
   @@index([period])
+}
+
+model YoutubeAudioJob {
+  id              String     @id @default(uuid()) @db.Uuid
+  ownerId         String     @db.Uuid
+  owner           User       @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  botId           String
+  chatId          String
+  videoId         String     @db.VarChar(16)
+  canonicalUrl    String     @db.VarChar(128)
+  title           String?    @db.VarChar(300)
+  durationSeconds Int?
+  status          WorkStatus @default(PENDING)
+  attempts        Int        @default(0)
+  partsTotal      Int?
+  partsSent       Int        @default(0)
+  lastError       String?    @db.VarChar(120)
+  sourceKey       String     @unique
+  leaseToken      String?
+  leaseUntil      DateTime?  @db.Timestamptz(3)
+  createdAt       DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime   @updatedAt @db.Timestamptz(3)
+
+  @@index([ownerId, createdAt])
+  @@index([botId, status, createdAt])
+  @@index([status, leaseUntil])
 }

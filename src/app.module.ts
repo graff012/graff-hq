@@ -9,6 +9,7 @@ import { SiteController } from './site.js';
 import { ProductivityModule } from './productivity.module.js';
 import { OpsModule } from './ops/ops.module.js';
 import { KnowledgeModule } from './knowledge/knowledge.module.js';
+import { MediaModule } from './media/media.module.js';
 
 @Module({
   imports: [
@@ -19,6 +20,7 @@ import { KnowledgeModule } from './knowledge/knowledge.module.js';
     ProductivityModule,
     OpsModule,
     KnowledgeModule,
+    MediaModule,
     TelegramModule,
   ],
   controllers: [HealthController, SiteController],

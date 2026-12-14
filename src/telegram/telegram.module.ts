@@ -19,6 +19,7 @@ import { ResearchDigestService } from '../research/digest.js';
 import { CompoundPlanService } from '../productivity/compound-plan.js';
 import { OpsModule } from '../ops/ops.module.js';
 import { KnowledgeModule } from '../knowledge/knowledge.module.js';
+import { MediaModule } from '../media/media.module.js';
 
 @Module({
   imports: [
@@ -30,6 +31,7 @@ import { KnowledgeModule } from '../knowledge/knowledge.module.js';
     CareerModule,
     OpsModule,
     KnowledgeModule,
+    MediaModule,
   ],
   providers: [
     Inbox,

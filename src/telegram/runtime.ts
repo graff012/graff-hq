@@ -4,7 +4,7 @@ import {
   type OnApplicationBootstrap,
   type OnModuleDestroy,
 } from '@nestjs/common';
-import { Bot } from 'grammy';
+import { Bot, InputFile } from 'grammy';
 import { Client } from 'pg';
 import { setTimeout as delay } from 'node:timers/promises';
 import { AppConfig } from '../config/config.js';
@@ -18,6 +18,7 @@ import { buildTelegramInlineKeyboard } from './buttons.js';
 import { telegramStartupRead } from './startup.js';
 import { BriefingScheduler } from '../work/briefing-scheduler.js';
 import { OperatorAlertService } from '../ops/operator-alerts.js';
+import { YoutubeAudioService } from '../media/youtube-audio.js';
 
 @Injectable()
 export class TelegramRuntime
@@ -26,6 +27,7 @@ export class TelegramRuntime
   private readonly stop = new AbortController();
   private lock?: Client;
   private bot?: Bot;
+  private uploadBot?: Bot;
   private loops: Promise<void>[] = [];
   private lastPoll = 0;
   private active = false;
@@ -47,6 +49,7 @@ export class TelegramRuntime
     private readonly retention: Retention,
     private readonly briefings: BriefingScheduler,
     @Optional() private readonly operatorAlerts?: OperatorAlertService,
+    @Optional() private readonly youtubeAudio?: YoutubeAudioService,
   ) {}
 
   get readiness(): { enabled: boolean; ready: boolean } {
@@ -66,6 +69,9 @@ export class TelegramRuntime
     }
     this.bot = new Bot(this.config.values.TELEGRAM_BOT_TOKEN, {
       client: { timeoutSeconds: 40 },
+    });
+    this.uploadBot = new Bot(this.config.values.TELEGRAM_BOT_TOKEN, {
+      client: { timeoutSeconds: 300 },
     });
     try {
       const identity = await telegramStartupRead(
@@ -110,6 +116,7 @@ export class TelegramRuntime
         this.guard('retention', () => this.clean()),
         this.guard('briefings', () => this.scheduledBriefings()),
         this.guard('operator_alerts', () => this.scheduledOperatorAlerts()),
+        this.guard('youtube_audio', () => this.processYoutubeAudio()),
       ];
       this.logger.log('telegram_polling_started', { botId: this.botId });
     } catch (error) {
@@ -203,6 +210,31 @@ export class TelegramRuntime
       await this.operatorAlerts.checkAndQueue(this.botId, () => this.active);
     }
     await this.pause(900000);
+  }
+  private async processYoutubeAudio(): Promise<void> {
+    if (!this.youtubeAudio) {
+      await this.pause(60000);
+      return;
+    }
+    const processed = await this.youtubeAudio.processNext(
+      this.botId,
+      async (chatId, part) => {
+        await this.uploadBot!.api.sendAudio(
+          chatId,
+          new InputFile(part.filePath, part.fileName),
+          {
+            title: part.title,
+            performer: part.performer,
+            duration: part.durationSeconds,
+            caption: part.caption,
+          },
+          this.telegramSignal,
+        );
+      },
+      () => this.active,
+      this.stop.signal,
+    );
+    await this.pause(processed ? 500 : 3000);
   }
   async onModuleDestroy(): Promise<void> {
     this.halt();

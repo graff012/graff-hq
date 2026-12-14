@@ -46,13 +46,18 @@ import { CompoundPlanService } from '../productivity/compound-plan.js';
 import { DeleteConfirmService } from '../productivity/delete-confirm.js';
 import { OperatorAlertService } from '../ops/operator-alerts.js';
 import { KnowledgeService } from '../knowledge/knowledge.js';
+import { YoutubeAudioService } from '../media/youtube-audio.js';
+import {
+  extractBareYoutubeUrl,
+  parseYoutubeAudioCommand,
+} from '../media/youtube-url.js';
 import {
   decodeForwardedChannel,
   FORWARDED_RESEARCH_PREFIX,
 } from '../research/forwarded.js';
 
 const HELP =
-  'GRAFF HQ — work, tasks, reminders and notes\n/work [source] — read work sources\n/briefing [source] — AI work briefing\n/connections — connection setup status\n/budget — monthly AI spend and remaining cap\n/search <query> — search tasks, notes, research, and jobs\n/ask <question> — cited AI answer from saved records\n/addtask <title> — save a task\n/plan <task> | <note> — review a task and note before creating them\n/tasks [open|done|all] [page] — list tasks\n/today — tasks due today\n/done <number> — complete a task\n/reopen <number> — reopen a completed task\n/edittask <number> <new title> — rename a task\n/editdue <number> <date|none> — change or clear a task deadline\n/deletetask <number> — confirm deleting a task\n/note <text> — save an idea or note\n/notes [search] — find notes\n/viewnote <number> — read a note\n/editnote <number> <text> — replace a note\n/appendnote <number> <text> — append to a note\n/deletenote <number> — confirm deleting a note\n/confirmdelete <id> — confirm a pending deletion\n/remind tomorrow 09:00 <message> — schedule a reminder\n/remind every day 09:00 <message> — recurring reminder\n/remind every monday 9am <message> — weekly reminder\n/reminders [all] [page] — list reminders\n/cancelreminder <number> — cancel a reminder\n/research add <https-url> [note] — save a source\n/research [search] or /news — list saved sources\n/digest research — review saved research\n/xsearch <topic> — search X when configured (paid)\n/jobs — unavailable: HH closed its public search API; use /hhalerts\n/jobsave <link> [note] — track a vacancy\n/joblist [status] — list tracked jobs\n/jobstatus <number> <status> — update your record\n/career — view and update private job preferences\n/career alerts — unavailable: HH closed its public search API; use /hhalerts\n/hhalerts — recent HH email alerts\n/hhfind <text> — filter stored HH vacancies\nForward @hh_rabota_bot — save its vacancy links\n/hhalerts scan — check HH alert emails now\n/hhalerts status — HH alert setup status\n/draft <role> | <employer> | <requirements> | <experience> — prepare a draft\n/cancel — dismiss clarification\nYou can also ask naturally or send a voice message when transcription is configured. Reminders need GRAFF HQ and Redis running.';
+  'GRAFF HQ — work, tasks, reminders and notes\n/work [source] — read work sources\n/briefing [source] — AI work briefing\n/connections — connection setup status\n/budget — monthly AI spend and remaining cap\n/search <query> — search tasks, notes, research, and jobs\n/ask <question> — cited AI answer from saved records\n/addtask <title> — save a task\n/plan <task> | <note> — review a task and note before creating them\n/tasks [open|done|all] [page] — list tasks\n/today — tasks due today\n/done <number> — complete a task\n/reopen <number> — reopen a completed task\n/edittask <number> <new title> — rename a task\n/editdue <number> <date|none> — change or clear a task deadline\n/deletetask <number> — confirm deleting a task\n/note <text> — save an idea or note\n/notes [search] — find notes\n/viewnote <number> — read a note\n/editnote <number> <text> — replace a note\n/appendnote <number> <text> — append to a note\n/deletenote <number> — confirm deleting a note\n/confirmdelete <id> — confirm a pending deletion\n/remind tomorrow 09:00 <message> — schedule a reminder\n/remind every day 09:00 <message> — recurring reminder\n/remind every monday 9am <message> — weekly reminder\n/reminders [all] [page] — list reminders\n/cancelreminder <number> — cancel a reminder\n/research add <https-url> [note] — save a source\n/research [search] or /news — list saved sources\n/digest research — review saved research\n/xsearch <topic> — search X when configured (paid)\n/jobs — unavailable: HH closed its public search API; use /hhalerts\n/jobsave <link> [note] — track a vacancy\n/joblist [status] — list tracked jobs\n/jobstatus <number> <status> — update your record\n/career — view and update private job preferences\n/career alerts — unavailable: HH closed its public search API; use /hhalerts\n/hhalerts — recent HH email alerts\n/hhfind <text> — filter stored HH vacancies\nForward @hh_rabota_bot — save its vacancy links\n/hhalerts scan — check HH alert emails now\n/hhalerts status — HH alert setup status\n/draft <role> | <employer> | <requirements> | <experience> — prepare a draft\n/ytaudio <youtube-url> — extract podcast audio as MP3 (or paste a link directly when enabled)\n/ytaudio status — recent YouTube audio jobs\n/cancel — dismiss clarification\nYou can also ask naturally or send a voice message when transcription is configured. Reminders need GRAFF HQ and Redis running.';
 
 function numbered(args: string, command: string): number {
   if (!/^[1-9]\d{0,9}$/.test(args) || Number(args) > 2147483647)
@@ -84,6 +89,7 @@ export class Dispatcher {
     @Optional() private readonly deleteConfirm?: DeleteConfirmService,
     @Optional() private readonly operatorAlerts?: OperatorAlertService,
     @Optional() private readonly knowledge?: KnowledgeService,
+    @Optional() private readonly youtubeAudio?: YoutubeAudioService,
   ) {}
 
   async process(key: string): Promise<void> {
@@ -174,7 +180,8 @@ export class Dispatcher {
         !text.startsWith('/') &&
         !text.startsWith(FORWARDED_RESEARCH_PREFIX) &&
         !text.startsWith(HH_FORWARDED_PREFIX) &&
-        !pending
+        !pending &&
+        !(this.youtubeAudio?.enabled && extractBareYoutubeUrl(text))
       ) {
         try {
           prepared = /^confirm(?:\s|$)/i.test(text)
@@ -540,6 +547,24 @@ export class Dispatcher {
       return prepared?.kind === 'work' || prepared?.kind === 'reply'
         ? prepared.text
         : 'The research digest could not be prepared. Please try again.';
+    const ytAudioCommand = parseYoutubeAudioCommand(text);
+    if (ytAudioCommand) {
+      if (!this.youtubeAudio)
+        throw new UserError(
+          'YOUTUBE_AUDIO_DISABLED',
+          'YouTube audio extraction is unavailable.',
+        );
+      if (ytAudioCommand.kind === 'status')
+        return this.youtubeAudio.status(tx, ctx.ownerId);
+      if (ytAudioCommand.kind === 'extract')
+        return this.youtubeAudio.enqueue(
+          tx,
+          ctx,
+          target,
+          ytAudioCommand.rawUrl,
+        );
+      return 'Use /ytaudio <youtube-url> or /ytaudio status.';
+    }
     const researchCommand = parseResearchCommand(text);
     if (researchCommand) {
       if (!this.research)
@@ -1061,6 +1086,13 @@ export class Dispatcher {
       }
       await tx.pendingAction.delete({ where: { id: pending.id } });
       return reply;
+    }
+    if (
+      !text.startsWith('/') &&
+      this.youtubeAudio?.enabled &&
+      extractBareYoutubeUrl(text)
+    ) {
+      return this.youtubeAudio.enqueue(tx, ctx, target, text.trim());
     }
     if (!prepared) return 'Please send that task again.';
     if (prepared.kind === 'reply') return prepared.text;

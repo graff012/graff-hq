@@ -584,7 +584,7 @@
         <div class="facts">
           <span>Runtime: Node 24 · NestJS 11 · Postgres 17 · Redis 7.4</span>
           <span class="fact-sep" aria-hidden="true">|</span>
-          <span>Scope: 23 Zod Tools · 11 Migrations · TZ Asia/Tashkent</span>
+          <span>Scope: 23 Zod Tools · 12 Migrations · TZ Asia/Tashkent</span>
           <span class="fact-sep" aria-hidden="true">|</span>
           <button
             type="button"
@@ -781,7 +781,7 @@
               <td class="int-name">PostgreSQL 17 + Redis / BullMQ</td>
               <td class="int-mode">Core</td>
               <td class="int-desc">
-                System of record (11 migrations), durable outbox, and ID-only
+                System of record (12 migrations), durable outbox, and ID-only
                 reminder jobs
               </td>
               <td class="int-cfg">
@@ -797,6 +797,17 @@
                 overwrites or reads back
               </td>
               <td class="int-cfg"><code>OBSIDIAN_VAULT_PATH</code></td>
+            </tr>
+            <tr data-cat="core">
+              <td class="int-name">YouTube Audio (yt-dlp + ffmpeg)</td>
+              <td class="int-mode">Opt-in local</td>
+              <td class="int-desc">
+                Extracts podcast audio from YouTube links, auto-splitting
+                &lt;=45 MB MP3 parts
+              </td>
+              <td class="int-cfg">
+                <code>YOUTUBE_AUDIO_ENABLED</code>, <code>/ytaudio</code>
+              </td>
             </tr>
             <tr data-cat="work">
               <td class="int-name">Local Git (up to 10)</td>
@@ -908,7 +919,7 @@
               aria-selected="true"
               data-ref-mode="commands"
             >
-              Telegram Commands (39)
+              Telegram Commands (41)
             </button>
             <button
               type="button"
@@ -1340,6 +1351,32 @@
             <span class="ref-desc"
               >Prepare an evidence-anchored cover letter draft without
               sending.</span
+            >
+          </li>
+          <li class="ref-row">
+            <span class="ref-cmd-cell"
+              ><button type="button" class="ref-copy" data-copy="/ytaudio ">
+                <code>/ytaudio &lt;url&gt;</code></button
+              ><span class="copied-hint" aria-live="polite"></span
+            ></span>
+            <span class="ref-desc"
+              >Extract YouTube podcast audio as mono MP3 parts (&lt;=45 MB
+              each).</span
+            >
+          </li>
+          <li class="ref-row">
+            <span class="ref-cmd-cell"
+              ><button
+                type="button"
+                class="ref-copy"
+                data-copy="/ytaudio status"
+              >
+                <code>/ytaudio status</code></button
+              ><span class="copied-hint" aria-live="polite"></span
+            ></span>
+            <span class="ref-desc"
+              >Show recent YouTube audio extraction jobs and part
+              progress.</span
             >
           </li>
         </ul>

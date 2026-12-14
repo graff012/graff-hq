@@ -328,6 +328,44 @@ const schema = z
     OPENAI_OUTPUT_USD_PER_MILLION: z.coerce.number().positive().default(0.5),
     DEEPSEEK_INPUT_USD_PER_MILLION: z.coerce.number().positive().default(0.3),
     DEEPSEEK_OUTPUT_USD_PER_MILLION: z.coerce.number().positive().default(1.2),
+    YOUTUBE_AUDIO_ENABLED: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
+    YOUTUBE_AUDIO_BITRATE_KBPS: z.coerce
+      .number()
+      .int()
+      .min(24)
+      .max(128)
+      .default(48),
+    YOUTUBE_AUDIO_MAX_HOURS: z.coerce.number().int().min(1).max(12).default(6),
+    YOUTUBE_AUDIO_MAX_DOWNLOAD_MB: z.coerce
+      .number()
+      .int()
+      .min(50)
+      .max(2000)
+      .default(600),
+    YOUTUBE_AUDIO_TIMEOUT_MS: z.coerce
+      .number()
+      .int()
+      .min(30000)
+      .max(3600000)
+      .default(1800000),
+    YOUTUBE_COOKIES_PATH: z
+      .string()
+      .trim()
+      .max(500)
+      .default('')
+      .refine(
+        (path) =>
+          !path ||
+          (![...path].some((char) => {
+            const code = char.codePointAt(0)!;
+            return code < 32 || code === 127;
+          }) &&
+            !path.split(/[\\/]/).includes('..')),
+        'must not contain control characters or .. path segments',
+      ),
   })
   .superRefine((value, ctx) => {
     if (

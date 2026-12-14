@@ -1,5 +1,11 @@
 # GRAFF HQ progress report
 
+## YouTube podcast audio extraction — 2026-12-14
+
+- Added additive Migration #12 (`20261214000200_youtube_audio`) introducing `YoutubeAudioJob` with owner-scoped indexes, unique `sourceKey` idempotency, and SQL `CHECK` constraints on `videoId`, `canonicalUrl`, and job counters.
+- Added `YOUTUBE_AUDIO_*` configuration (`src/config/config.ts`, `.env.example`) and `MediaModule` (`src/media/`) with strict HTTPS YouTube URL validation, bare-link auto-detection, and `LocalYoutubeAudioRunner` (`yt-dlp` + `ffmpeg` mono MP3 segmentation <=45 MB per part for 4–5 hour podcasts).
+- Wired `/ytaudio <url>`, `/ytaudio status`, and zero-AI-cost bare YouTube URL routing into `Dispatcher` and background lease-renewed audio upload into `TelegramRuntime` (dedicated 300s upload client).
+
 ## Task/note CRUD, operator alerts, unified search & inline buttons — 2026-12-14
 
 Completed four high-impact usability and observability increments using the 4-stage pipeline:
