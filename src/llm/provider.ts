@@ -4,17 +4,26 @@ import { TOOL_DEFINITIONS, type ToolName } from '../tools/catalog.js';
 import { z } from 'zod';
 import { workSummarySchema, type WorkSummaryResult } from '../work/types.js';
 
+export interface ConversationMessage {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
 export type ModelProposal =
   | { kind: 'task'; args: unknown }
   | { kind: 'tool'; name: ToolName; args: unknown }
-  | { kind: 'clarify' };
+  | { kind: 'clarify'; text?: string };
 export interface ModelResult {
   proposal: ModelProposal;
   inputTokens?: number;
   outputTokens?: number;
 }
 export interface LlmProvider {
-  interpret(text: string, system: string): Promise<ModelResult>;
+  interpret(
+    text: string,
+    system: string,
+    history?: ConversationMessage[],
+  ): Promise<ModelResult>;
   summarizeWork?(
     data: string,
     system: string,
@@ -26,8 +35,12 @@ export const LLM_PROVIDER = Symbol('LlmProvider');
 
 export function extractCalls(
   calls: { name: string; arguments: string }[],
+  replyText?: string,
 ): ModelProposal {
-  if (!calls.length) return { kind: 'clarify' };
+  if (!calls.length) {
+    const trimmed = replyText?.trim();
+    return trimmed ? { kind: 'clarify', text: trimmed } : { kind: 'clarify' };
+  }
   const call = calls[0];
   if (
     calls.length !== 1 ||
@@ -50,11 +63,18 @@ export class OpenAiProvider implements LlmProvider {
       maxRetries: 0,
     });
   }
-  async interpret(text: string, system: string): Promise<ModelResult> {
+  async interpret(
+    text: string,
+    system: string,
+    history: ConversationMessage[] = [],
+  ): Promise<ModelResult> {
     const result = await this.client.responses.create({
       model: this.settings.OPENAI_MODEL,
       instructions: system,
-      input: [{ role: 'user', content: text }],
+      input: [
+        ...history.map((m) => ({ role: m.role, content: m.content })),
+        { role: 'user', content: text },
+      ],
       store: false,
       max_output_tokens: this.settings.LLM_MAX_OUTPUT_TOKENS,
       parallel_tool_calls: false,
@@ -71,6 +91,7 @@ export class OpenAiProvider implements LlmProvider {
         result.output
           .filter((item) => item.type === 'function_call')
           .map((item) => ({ name: item.name, arguments: item.arguments })),
+        result.output_text || '',
       ),
       inputTokens: result.usage?.input_tokens,
       outputTokens: result.usage?.output_tokens,
@@ -122,11 +143,16 @@ export class DeepSeekProvider implements LlmProvider {
       maxRetries: 0,
     });
   }
-  async interpret(text: string, system: string): Promise<ModelResult> {
+  async interpret(
+    text: string,
+    system: string,
+    history: ConversationMessage[] = [],
+  ): Promise<ModelResult> {
     const result = await this.client.chat.completions.create({
       model: this.settings.DEEPSEEK_MODEL,
       messages: [
         { role: 'system', content: system },
+        ...history.map((m) => ({ role: m.role, content: m.content })),
         { role: 'user', content: text },
       ],
       max_tokens: this.settings.LLM_MAX_OUTPUT_TOKENS,
@@ -148,6 +174,7 @@ export class DeepSeekProvider implements LlmProvider {
         calls.flatMap((call) =>
           call.type === 'function' ? [call.function] : [],
         ),
+        choice.message.content ?? undefined,
       ),
       inputTokens: result.usage?.prompt_tokens,
       outputTokens: result.usage?.completion_tokens,

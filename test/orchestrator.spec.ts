@@ -363,4 +363,36 @@ describe('orchestrator policy', () => {
     );
     expect(provider.interpret).not.toHaveBeenCalled();
   });
+  test('clarify with text returns sanitized reply and scrubs configured secrets', async () => {
+    const { service, provider } = setup();
+    provider.interpret.mockResolvedValue({
+      proposal: {
+        kind: 'clarify',
+        text: 'This explains the alert.',
+      },
+    });
+    expect(await service.prepare(ctx, 'what?')).toEqual({
+      kind: 'reply',
+      text: 'This explains the alert.',
+    });
+
+    provider.interpret.mockResolvedValue({
+      proposal: {
+        kind: 'clarify',
+        text: 'Your key is test-placeholder and token ghp_secretToken1234567890.',
+      },
+    });
+    expect(await service.prepare(ctx, 'what is my key?')).toEqual({
+      kind: 'reply',
+      text: 'Your key is [redacted] and token [redacted-token].',
+    });
+
+    provider.interpret.mockResolvedValue({
+      proposal: { kind: 'clarify' },
+    });
+    expect(await service.prepare(ctx, 'hmm')).toEqual({
+      kind: 'reply',
+      text: expect.stringContaining('I can manage tasks, reminders and notes.'),
+    });
+  });
 });

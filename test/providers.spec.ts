@@ -120,4 +120,80 @@ describe('provider adapters at mocked network boundary', () => {
       outputTokens: 25,
     });
   });
+
+  test('OpenAI passes conversation history and returns clarify text when output_text is present without tool calls', async () => {
+    const provider = new OpenAiProvider(
+      makeConfig({ OPENAI_API_KEY: 'test-placeholder' }).values,
+    );
+    const create = jest.fn<() => Promise<unknown>>().mockResolvedValue({
+      status: 'completed',
+      output: [],
+      output_text: 'Explanation here',
+      usage: { input_tokens: 120, output_tokens: 30 },
+    });
+    Object.defineProperty(provider, 'client', {
+      value: { responses: { create } },
+    });
+    const history = [
+      {
+        role: 'assistant' as const,
+        content: 'Google OAuth token is 43.9 days old.',
+      },
+    ];
+    expect(await provider.interpret('what?', 'policy', history)).toEqual({
+      proposal: { kind: 'clarify', text: 'Explanation here' },
+      inputTokens: 120,
+      outputTokens: 30,
+    });
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        input: [
+          {
+            role: 'assistant',
+            content: 'Google OAuth token is 43.9 days old.',
+          },
+          { role: 'user', content: 'what?' },
+        ],
+      }),
+    );
+  });
+
+  test('DeepSeek passes conversation history and returns clarify text when finish_reason is stop with content', async () => {
+    const provider = new DeepSeekProvider(
+      makeConfig({ DEEPSEEK_API_KEY: 'test-placeholder' }).values,
+    );
+    const create = jest.fn<() => Promise<unknown>>().mockResolvedValue({
+      choices: [
+        {
+          finish_reason: 'stop',
+          message: {
+            content: 'DeepSeek answer',
+          },
+        },
+      ],
+      usage: { prompt_tokens: 80, completion_tokens: 20 },
+    });
+    Object.defineProperty(provider, 'client', {
+      value: { chat: { completions: { create } } },
+    });
+    const history = [
+      { role: 'user' as const, content: 'Hi' },
+      { role: 'assistant' as const, content: 'Hello!' },
+    ];
+    expect(await provider.interpret('what?', 'policy', history)).toEqual({
+      proposal: { kind: 'clarify', text: 'DeepSeek answer' },
+      inputTokens: 80,
+      outputTokens: 20,
+    });
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        messages: [
+          { role: 'system', content: 'policy' },
+          { role: 'user', content: 'Hi' },
+          { role: 'assistant', content: 'Hello!' },
+          { role: 'user', content: 'what?' },
+        ],
+      }),
+    );
+  });
 });
