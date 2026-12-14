@@ -56,6 +56,7 @@ export const toolSchemas = {
   getResearchDigest: z.strictObject({}),
   proposeTaskAndNote: z.strictObject({ task: text(300), note: text(4000) }),
   proposeDelete: z.strictObject({ entity: z.enum(['task', 'note']), number }),
+  getBudgetStatus: z.strictObject({}),
 };
 
 export type ToolName = keyof typeof toolSchemas;
@@ -103,6 +104,8 @@ const descriptions: Record<ToolName, string> = {
     'When the owner explicitly requests both one task and one note, propose both for review. Copy each exact text span from the user request. The task will have no deadline. This tool only prepares a plan; the owner must confirm before anything is saved.',
   proposeDelete:
     'Prepare a confirmation to permanently delete ONE task or note using its explicit owner-supplied number. Never guess numbers; this only requests confirmation and never deletes immediately.',
+  getBudgetStatus:
+    'Show the current UTC billing month AI spend, remaining budget, and provider breakdown. Never invent spend figures.',
 };
 
 export const TOOL_DEFINITIONS = (Object.keys(toolSchemas) as ToolName[]).map(

@@ -203,6 +203,10 @@ const schema = z
       .max(4096)
       .default(2048),
     SCHEDULED_BRIEFINGS: z.enum(['off', 'morning', 'both']).default('off'),
+    OPERATOR_ALERTS_ENABLED: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((v) => v === 'true'),
     XAI_SEARCH_ENABLED: z
       .enum(['true', 'false'])
       .default('false')

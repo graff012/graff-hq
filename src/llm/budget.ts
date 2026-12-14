@@ -4,6 +4,18 @@ import { AppConfig } from '../config/config.js';
 import { UserError } from '../common/errors.js';
 import { JsonLogger } from '../common/logger.js';
 
+export interface BudgetSummary {
+  period: string;
+  limitUsd: number;
+  spentUsd: number;
+  remainingUsd: number;
+  percentUsed: number;
+  requests: number;
+  uncertainCount: number;
+  activeProvider: string;
+  byProvider: { provider: string; amountUsd: number; requests: number }[];
+}
+
 @Injectable()
 export class AiBudget {
   constructor(
@@ -129,5 +141,46 @@ export class AiBudget {
         outputTokens,
       },
     });
+  }
+  async summary(
+    period = new Date().toISOString().slice(0, 7),
+  ): Promise<BudgetSummary> {
+    const [total, uncertainCount, grouped] = await Promise.all([
+      this.db.aiUsage.aggregate({
+        where: { period },
+        _sum: { amount: true },
+        _count: { _all: true },
+      }),
+      this.db.aiUsage.count({
+        where: { period, status: 'UNCERTAIN' },
+      }),
+      this.db.aiUsage.groupBy({
+        by: ['provider'],
+        where: { period },
+        _sum: { amount: true },
+        _count: { _all: true },
+        orderBy: { provider: 'asc' },
+      }),
+    ]);
+    const limitUsd = this.config.values.LLM_MONTHLY_BUDGET_USD;
+    const spentUsd = Number(total._sum.amount ?? 0);
+    const remainingUsd = Math.max(0, limitUsd - spentUsd);
+    const percentUsed =
+      limitUsd > 0 ? Math.min(999, Math.round((spentUsd / limitUsd) * 100)) : 0;
+    return {
+      period,
+      limitUsd,
+      spentUsd,
+      remainingUsd,
+      percentUsed,
+      requests: total._count._all,
+      uncertainCount,
+      activeProvider: this.config.values.LLM_PROVIDER,
+      byProvider: grouped.map((row) => ({
+        provider: row.provider,
+        amountUsd: Number(row._sum.amount ?? 0),
+        requests: row._count._all,
+      })),
+    };
   }
 }

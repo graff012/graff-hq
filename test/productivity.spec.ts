@@ -62,7 +62,7 @@ describe('productivity dates and tool policy', () => {
     ).toThrow('INVALID_RECURRENCE');
   });
   test('all tools use strict owner-free contracts', () => {
-    expect(TOOL_DEFINITIONS).toHaveLength(20);
+    expect(TOOL_DEFINITIONS).toHaveLength(21);
     expect(validateToolAction('shell', {})).toBeNull();
     expect(
       validateToolAction('searchVacancies', { query: 'TypeScript' }),
@@ -89,6 +89,13 @@ describe('productivity dates and tool policy', () => {
       validateToolAction('reopenTask', { number: 1, ownerId: 'victim' }),
     ).toBeNull();
     expect(validateToolAction('reopenTask', { number: 0 })).toBeNull();
+    expect(validateToolAction('getBudgetStatus', {})).toEqual({
+      name: 'getBudgetStatus',
+      args: {},
+    });
+    expect(
+      validateToolAction('getBudgetStatus', { ownerId: 'victim' }),
+    ).toBeNull();
     expect(validateToolAction('reopenTask', { number: 2147483648 })).toBeNull();
     expect(
       validateToolAction('editTask', { number: 2, title: 'Updated title' }),

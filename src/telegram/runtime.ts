@@ -1,5 +1,6 @@
 import {
   Injectable,
+  Optional,
   type OnApplicationBootstrap,
   type OnModuleDestroy,
 } from '@nestjs/common';
@@ -15,6 +16,7 @@ import { Outbox } from './outbox.js';
 import { Retention } from './retention.js';
 import { telegramStartupRead } from './startup.js';
 import { BriefingScheduler } from '../work/briefing-scheduler.js';
+import { OperatorAlertService } from '../ops/operator-alerts.js';
 
 @Injectable()
 export class TelegramRuntime
@@ -43,6 +45,7 @@ export class TelegramRuntime
     private readonly outbox: Outbox,
     private readonly retention: Retention,
     private readonly briefings: BriefingScheduler,
+    @Optional() private readonly operatorAlerts?: OperatorAlertService,
   ) {}
 
   get readiness(): { enabled: boolean; ready: boolean } {
@@ -105,6 +108,7 @@ export class TelegramRuntime
         this.guard('deliver', () => this.deliver()),
         this.guard('retention', () => this.clean()),
         this.guard('briefings', () => this.scheduledBriefings()),
+        this.guard('operator_alerts', () => this.scheduledOperatorAlerts()),
       ];
       this.logger.log('telegram_polling_started', { botId: this.botId });
     } catch (error) {
@@ -181,6 +185,12 @@ export class TelegramRuntime
   private async scheduledBriefings(): Promise<void> {
     await this.briefings.runDue(this.botId, () => this.active);
     await this.pause(30000);
+  }
+  private async scheduledOperatorAlerts(): Promise<void> {
+    if (this.operatorAlerts) {
+      await this.operatorAlerts.checkAndQueue(this.botId, () => this.active);
+    }
+    await this.pause(900000);
   }
   async onModuleDestroy(): Promise<void> {
     this.halt();

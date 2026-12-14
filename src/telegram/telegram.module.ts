@@ -17,6 +17,7 @@ import { CareerModule } from '../career/career.module.js';
 import { XResearchService } from '../research/x-service.js';
 import { ResearchDigestService } from '../research/digest.js';
 import { CompoundPlanService } from '../productivity/compound-plan.js';
+import { OpsModule } from '../ops/ops.module.js';
 
 @Module({
   imports: [
@@ -26,6 +27,7 @@ import { CompoundPlanService } from '../productivity/compound-plan.js';
     WorkModule,
     LlmModule,
     CareerModule,
+    OpsModule,
   ],
   providers: [
     Inbox,
