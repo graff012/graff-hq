@@ -25,6 +25,7 @@ RUN corepack enable && corepack prepare pnpm@10.19.0 --activate && \
 
 COPY package.json pnpm-lock.yaml ./
 COPY prisma ./prisma/
+COPY web ./web/
 
 RUN pnpm install --prod --frozen-lockfile
 

@@ -1,0 +1,2946 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>GRAFF HQ — Private AI Command Center in Telegram</title>
+    <meta
+      name="description"
+      content="GRAFF HQ v0.3.0: Single-owner NestJS + PostgreSQL + BullMQ personal AI command center in Telegram with 23 typed Zod tools, read-only work hub, second-brain Q&A, and hard budget caps."
+    />
+    <style>
+      :root {
+        --bg-canvas: #080a0f;
+        --bg-surface: #0c1018;
+        --bg-card: #0f131c;
+        --bg-elevated: #151b28;
+        --bg-elevated-hover: #1a2233;
+        --border: rgba(255, 255, 255, 0.08);
+        --border-strong: rgba(255, 255, 255, 0.15);
+        --text: #e6ebf5;
+        --text-muted: #94a3b8;
+        --text-dim: #64748b;
+        --amber: #f59e0b;
+        --amber-soft: rgba(245, 158, 11, 0.14);
+        --teal: #2dd4bf;
+        --teal-soft: rgba(45, 212, 191, 0.13);
+        --indigo: #818cf8;
+        --indigo-soft: rgba(129, 140, 248, 0.14);
+        --rose: #fb7185;
+        --rose-soft: rgba(251, 113, 133, 0.13);
+        --emerald: #34d399;
+        --emerald-soft: rgba(52, 211, 153, 0.13);
+        --font-sans:
+          ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+          'Segoe UI', Roboto, sans-serif;
+        --font-mono:
+          ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+          'Liberation Mono', monospace;
+        --radius: 14px;
+        --radius-sm: 9px;
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html {
+        scroll-behavior: smooth;
+        background-color: var(--bg-canvas);
+        color: var(--text);
+        font-family: var(--font-sans);
+        -webkit-font-smoothing: antialiased;
+      }
+
+      body {
+        margin: 0;
+        background-color: var(--bg-canvas);
+        background-image:
+          radial-gradient(
+            ellipse 70% 45% at 18% 0%,
+            rgba(245, 158, 11, 0.08),
+            transparent 65%
+          ),
+          radial-gradient(
+            ellipse 65% 40% at 86% 6%,
+            rgba(45, 212, 191, 0.07),
+            transparent 60%
+          ),
+          radial-gradient(
+            ellipse 60% 40% at 50% 95%,
+            rgba(129, 140, 248, 0.06),
+            transparent 65%
+          );
+        color: var(--text);
+        line-height: 1.55;
+      }
+
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+
+      button,
+      input {
+        font-family: inherit;
+      }
+
+      code,
+      pre,
+      .mono {
+        font-family: var(--font-mono);
+      }
+
+      .container {
+        width: 100%;
+        max-width: 1220px;
+        margin: 0 auto;
+        padding: 0 20px;
+      }
+
+      /* Header */
+      .site-header {
+        position: sticky;
+        top: 0;
+        z-index: 50;
+        background: rgba(8, 10, 15, 0.86);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+        border-bottom: 1px solid var(--border);
+      }
+
+      .header-inner {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 13px 0;
+        flex-wrap: wrap;
+      }
+
+      .brand-group {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+
+      .brand-mark {
+        display: inline-flex;
+        align-items: center;
+        gap: 9px;
+        font-weight: 700;
+        font-size: 1rem;
+        letter-spacing: 0.04em;
+      }
+
+      .brand-icon {
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
+        background: linear-gradient(135deg, #f59e0b, #2dd4bf);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        color: #080a0f;
+        font-weight: 800;
+        font-size: 0.8rem;
+        box-shadow: 0 0 18px rgba(245, 158, 11, 0.25);
+      }
+
+      .version-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-size: 0.75rem;
+        font-family: var(--font-mono);
+        background: var(--bg-elevated);
+        border: 1px solid var(--border-strong);
+        color: var(--teal);
+      }
+
+      .pulse-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--teal);
+        box-shadow: 0 0 8px var(--teal);
+      }
+
+      .nav-links {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+
+      .nav-links a {
+        padding: 6px 11px;
+        border-radius: 8px;
+        font-size: 0.85rem;
+        color: var(--text-muted);
+        transition:
+          color 0.15s ease,
+          background-color 0.15s ease;
+      }
+
+      .nav-links a:hover {
+        color: var(--text);
+        background: rgba(255, 255, 255, 0.05);
+      }
+
+      /* Sections */
+      main {
+        padding-bottom: 64px;
+      }
+
+      .section {
+        padding: 56px 0 0;
+        scroll-margin-top: 74px;
+      }
+
+      .section-head {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 16px;
+        margin-bottom: 24px;
+        flex-wrap: wrap;
+      }
+
+      .eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-family: var(--font-mono);
+        font-size: 0.72rem;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--amber);
+        margin-bottom: 8px;
+      }
+
+      .section-title {
+        margin: 0;
+        font-size: clamp(1.45rem, 2.5vw, 2rem);
+        letter-spacing: -0.02em;
+        line-height: 1.2;
+      }
+
+      .section-sub {
+        margin: 8px 0 0;
+        color: var(--text-muted);
+        max-width: 68ch;
+        font-size: 0.96rem;
+      }
+
+      /* Hero */
+      .hero-section {
+        padding-top: 40px;
+        scroll-margin-top: 74px;
+      }
+
+      .hero-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.15fr);
+        gap: 28px;
+        align-items: start;
+      }
+
+      .hero-kicker {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 5px 12px;
+        border-radius: 999px;
+        border: 1px solid rgba(245, 158, 11, 0.3);
+        background: var(--amber-soft);
+        color: var(--amber);
+        font-family: var(--font-mono);
+        font-size: 0.74rem;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        margin-bottom: 16px;
+      }
+
+      .hero-title {
+        margin: 0;
+        font-size: clamp(2rem, 4vw, 3.05rem);
+        line-height: 1.08;
+        letter-spacing: -0.03em;
+      }
+
+      .hero-title .accent {
+        background: linear-gradient(
+          90deg,
+          #f59e0b 0%,
+          #2dd4bf 55%,
+          #818cf8 100%
+        );
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+      }
+
+      .hero-lead {
+        margin: 16px 0 22px;
+        color: var(--text-muted);
+        font-size: 1.02rem;
+        max-width: 56ch;
+      }
+
+      .metric-pills {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+        margin-bottom: 22px;
+      }
+
+      .metric-pill {
+        background: var(--bg-card);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-sm);
+        padding: 11px 13px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .metric-badge {
+        font-family: var(--font-mono);
+        font-weight: 700;
+        font-size: 0.92rem;
+        padding: 3px 8px;
+        border-radius: 6px;
+        flex-shrink: 0;
+      }
+
+      .metric-badge.amber {
+        background: var(--amber-soft);
+        color: var(--amber);
+      }
+
+      .metric-badge.teal {
+        background: var(--teal-soft);
+        color: var(--teal);
+      }
+
+      .metric-badge.indigo {
+        background: var(--indigo-soft);
+        color: var(--indigo);
+      }
+
+      .metric-badge.emerald {
+        background: var(--emerald-soft);
+        color: var(--emerald);
+      }
+
+      .metric-label {
+        font-size: 0.85rem;
+        color: var(--text);
+        font-weight: 500;
+      }
+
+      .quickstart-box {
+        background: var(--bg-card);
+        border: 1px solid var(--border-strong);
+        border-radius: var(--radius);
+        padding: 14px 16px;
+      }
+
+      .quickstart-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 8px;
+      }
+
+      .quickstart-label {
+        font-family: var(--font-mono);
+        font-size: 0.74rem;
+        color: var(--text-dim);
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+      }
+
+      .quickstart-cmd {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        background: #06080d;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-sm);
+        padding: 10px 12px;
+        font-family: var(--font-mono);
+        font-size: 0.88rem;
+        color: var(--teal);
+        overflow-x: auto;
+      }
+
+      .copy-btn {
+        border: 1px solid var(--border-strong);
+        background: var(--bg-elevated);
+        color: var(--text-muted);
+        border-radius: 7px;
+        padding: 5px 10px;
+        font-size: 0.75rem;
+        font-family: var(--font-mono);
+        cursor: pointer;
+        flex-shrink: 0;
+        transition:
+          background-color 0.15s ease,
+          color 0.15s ease,
+          border-color 0.15s ease;
+      }
+
+      .copy-btn:hover {
+        background: var(--bg-elevated-hover);
+        color: var(--text);
+        border-color: rgba(255, 255, 255, 0.25);
+      }
+
+      .copy-btn.copied {
+        background: var(--teal-soft);
+        color: var(--teal);
+        border-color: rgba(45, 212, 191, 0.45);
+      }
+
+      /* Telegram Simulator */
+      .sim-shell {
+        background: var(--bg-card);
+        border: 1px solid var(--border-strong);
+        border-radius: 18px;
+        overflow: hidden;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+      }
+
+      .sim-tabs {
+        display: flex;
+        gap: 6px;
+        padding: 12px 14px;
+        background: var(--bg-surface);
+        border-bottom: 1px solid var(--border);
+        overflow-x: auto;
+      }
+
+      .sim-tab {
+        border: 1px solid var(--border);
+        background: var(--bg-card);
+        color: var(--text-muted);
+        padding: 6px 11px;
+        border-radius: 8px;
+        font-size: 0.79rem;
+        font-weight: 500;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: all 0.15s ease;
+      }
+
+      .sim-tab:hover {
+        color: var(--text);
+        border-color: var(--border-strong);
+      }
+
+      .sim-tab.active {
+        background: var(--amber-soft);
+        color: var(--amber);
+        border-color: rgba(245, 158, 11, 0.4);
+      }
+
+      .tg-topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 11px 16px;
+        background: #101623;
+        border-bottom: 1px solid var(--border);
+      }
+
+      .tg-peer {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .tg-avatar {
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, #f59e0b, #818cf8);
+        color: #080a0f;
+        font-weight: 800;
+        font-size: 0.8rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .tg-name {
+        font-weight: 600;
+        font-size: 0.9rem;
+        line-height: 1.2;
+      }
+
+      .tg-meta {
+        font-size: 0.73rem;
+        color: var(--teal);
+        font-family: var(--font-mono);
+      }
+
+      .sim-reset {
+        border: 1px solid var(--border);
+        background: transparent;
+        color: var(--text-muted);
+        border-radius: 7px;
+        padding: 4px 9px;
+        font-size: 0.74rem;
+        cursor: pointer;
+      }
+
+      .sim-reset:hover {
+        color: var(--text);
+        border-color: var(--border-strong);
+      }
+
+      .tg-feed {
+        padding: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        background:
+          radial-gradient(
+            circle at 90% 10%,
+            rgba(129, 140, 248, 0.06),
+            transparent 45%
+          ),
+          #0b0f17;
+        min-height: 345px;
+      }
+
+      .msg-row {
+        display: flex;
+        flex-direction: column;
+        max-width: 92%;
+      }
+
+      .msg-row.user {
+        align-self: flex-end;
+        align-items: flex-end;
+      }
+
+      .msg-row.bot {
+        align-self: flex-start;
+        align-items: flex-start;
+      }
+
+      .msg-bubble {
+        padding: 10px 13px;
+        border-radius: 12px;
+        font-size: 0.855rem;
+        line-height: 1.48;
+        border: 1px solid var(--border);
+        white-space: pre-line;
+      }
+
+      .msg-row.user .msg-bubble {
+        background: rgba(129, 140, 248, 0.16);
+        border-color: rgba(129, 140, 248, 0.3);
+        border-bottom-right-radius: 4px;
+      }
+
+      .msg-row.bot .msg-bubble {
+        background: var(--bg-elevated);
+        border-color: var(--border-strong);
+        border-bottom-left-radius: 4px;
+      }
+
+      .msg-row.bot.alert .msg-bubble {
+        background: rgba(245, 158, 11, 0.1);
+        border-color: rgba(245, 158, 11, 0.34);
+      }
+
+      .msg-time {
+        font-family: var(--font-mono);
+        font-size: 0.68rem;
+        color: var(--text-dim);
+        margin-top: 4px;
+      }
+
+      .msg-cite {
+        display: inline-block;
+        padding: 0 5px;
+        border-radius: 4px;
+        font-family: var(--font-mono);
+        font-size: 0.77rem;
+        background: rgba(45, 212, 191, 0.14);
+        color: var(--teal);
+      }
+
+      .inline-kbd {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 7px;
+        margin-top: 8px;
+      }
+
+      .tg-inline-btn {
+        border: 1px solid rgba(45, 212, 191, 0.35);
+        background: rgba(45, 212, 191, 0.1);
+        color: var(--text);
+        border-radius: 8px;
+        padding: 7px 12px;
+        font-size: 0.8rem;
+        font-weight: 500;
+        cursor: pointer;
+        transition: all 0.15s ease;
+      }
+
+      .tg-inline-btn:hover:not(:disabled) {
+        background: rgba(45, 212, 191, 0.2);
+        border-color: var(--teal);
+        transform: translateY(-1px);
+      }
+
+      .tg-inline-btn.secondary {
+        border-color: rgba(251, 113, 133, 0.35);
+        background: rgba(251, 113, 133, 0.09);
+      }
+
+      .tg-inline-btn.secondary:hover:not(:disabled) {
+        background: rgba(251, 113, 133, 0.18);
+        border-color: var(--rose);
+      }
+
+      .tg-inline-btn:disabled {
+        opacity: 0.55;
+        cursor: default;
+      }
+
+      .tg-inline-btn.picked {
+        opacity: 1;
+        border-color: var(--amber);
+        background: var(--amber-soft);
+        color: var(--amber);
+      }
+
+      /* Bento Grid */
+      .bento-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+      }
+
+      .bento-card {
+        background: var(--bg-card);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        transition:
+          border-color 0.15s ease,
+          background-color 0.15s ease;
+      }
+
+      .bento-card:hover {
+        border-color: var(--border-strong);
+        background: var(--bg-elevated);
+      }
+
+      .card-icon {
+        width: 34px;
+        height: 34px;
+        border-radius: 9px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-family: var(--font-mono);
+        font-size: 0.85rem;
+        font-weight: 700;
+      }
+
+      .bento-card h3 {
+        margin: 0;
+        font-size: 1.04rem;
+        letter-spacing: -0.01em;
+      }
+
+      .bento-card p {
+        margin: 0;
+        font-size: 0.88rem;
+        color: var(--text-muted);
+      }
+
+      .tag-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: auto;
+        padding-top: 6px;
+      }
+
+      .code-tag {
+        font-family: var(--font-mono);
+        font-size: 0.72rem;
+        padding: 3px 7px;
+        border-radius: 6px;
+        background: rgba(255, 255, 255, 0.04);
+        border: 1px solid var(--border);
+        color: var(--text-muted);
+      }
+
+      /* Filter bars */
+      .filter-bar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-bottom: 18px;
+      }
+
+      .filter-pill {
+        border: 1px solid var(--border);
+        background: var(--bg-card);
+        color: var(--text-muted);
+        padding: 6px 12px;
+        border-radius: 999px;
+        font-size: 0.82rem;
+        cursor: pointer;
+        transition: all 0.15s ease;
+      }
+
+      .filter-pill:hover {
+        color: var(--text);
+        border-color: var(--border-strong);
+      }
+
+      .filter-pill.active {
+        background: var(--teal-soft);
+        color: var(--teal);
+        border-color: rgba(45, 212, 191, 0.45);
+      }
+
+      /* Integrations Matrix */
+      .integrations-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 14px;
+      }
+
+      .int-card {
+        background: var(--bg-card);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 17px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .int-top {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 10px;
+      }
+
+      .int-name {
+        margin: 0;
+        font-size: 0.98rem;
+        font-weight: 600;
+      }
+
+      .status-pill {
+        font-family: var(--font-mono);
+        font-size: 0.69rem;
+        padding: 3px 8px;
+        border-radius: 999px;
+        white-space: nowrap;
+        border: 1px solid transparent;
+      }
+
+      .status-ready {
+        background: var(--emerald-soft);
+        color: var(--emerald);
+        border-color: rgba(52, 211, 153, 0.3);
+      }
+
+      .status-readonly {
+        background: var(--teal-soft);
+        color: var(--teal);
+        border-color: rgba(45, 212, 191, 0.3);
+      }
+
+      .status-paid {
+        background: var(--amber-soft);
+        color: var(--amber);
+        border-color: rgba(245, 158, 11, 0.35);
+      }
+
+      .status-bridge {
+        background: var(--indigo-soft);
+        color: var(--indigo);
+        border-color: rgba(129, 140, 248, 0.35);
+      }
+
+      .status-planned {
+        background: rgba(148, 163, 184, 0.14);
+        color: var(--text-muted);
+        border-color: rgba(148, 163, 184, 0.3);
+      }
+
+      .int-desc {
+        margin: 0;
+        font-size: 0.85rem;
+        color: var(--text-muted);
+      }
+
+      .int-meta {
+        margin-top: auto;
+        padding-top: 8px;
+        border-top: 1px solid var(--border);
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        font-size: 0.78rem;
+      }
+
+      .int-kv {
+        display: flex;
+        gap: 6px;
+        align-items: baseline;
+      }
+
+      .int-k {
+        color: var(--text-dim);
+        font-family: var(--font-mono);
+        font-size: 0.72rem;
+        flex-shrink: 0;
+      }
+
+      .int-v {
+        color: var(--text);
+        word-break: break-word;
+      }
+
+      /* Commands & 23 Tools Explorer */
+      .cmd-controls {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        margin-bottom: 18px;
+      }
+
+      .search-row {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+
+      .search-input-wrap {
+        position: relative;
+        flex: 1 1 320px;
+      }
+
+      .search-input {
+        width: 100%;
+        background: var(--bg-card);
+        border: 1px solid var(--border-strong);
+        border-radius: var(--radius-sm);
+        color: var(--text);
+        padding: 10px 14px;
+        font-size: 0.9rem;
+        outline: none;
+        transition: border-color 0.15s ease;
+      }
+
+      .search-input:focus {
+        border-color: var(--amber);
+      }
+
+      .cmd-count {
+        font-family: var(--font-mono);
+        font-size: 0.8rem;
+        color: var(--text-muted);
+      }
+
+      .tools-strip {
+        background: var(--bg-card);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-sm);
+        padding: 12px 14px;
+        margin-bottom: 16px;
+      }
+
+      .tools-strip-title {
+        font-family: var(--font-mono);
+        font-size: 0.74rem;
+        color: var(--amber);
+        margin-bottom: 8px;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+      }
+
+      .tool-pills-wrap {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+
+      .tool-chip {
+        border: 1px solid var(--border);
+        background: var(--bg-elevated);
+        color: var(--indigo);
+        font-family: var(--font-mono);
+        font-size: 0.72rem;
+        padding: 3px 8px;
+        border-radius: 6px;
+        cursor: pointer;
+        transition: all 0.15s ease;
+      }
+
+      .tool-chip:hover {
+        border-color: var(--indigo);
+        background: var(--indigo-soft);
+      }
+
+      .cmd-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+      }
+
+      .cmd-card {
+        background: var(--bg-card);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-sm);
+        padding: 14px 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .cmd-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+
+      .cmd-syntax {
+        font-family: var(--font-mono);
+        font-size: 0.88rem;
+        font-weight: 600;
+        color: var(--amber);
+      }
+
+      .cmd-actions {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+      }
+
+      .tool-badge {
+        font-family: var(--font-mono);
+        font-size: 0.69rem;
+        padding: 2px 7px;
+        border-radius: 6px;
+        background: var(--indigo-soft);
+        color: var(--indigo);
+        border: 1px solid rgba(129, 140, 248, 0.25);
+      }
+
+      .tool-badge.det {
+        background: rgba(148, 163, 184, 0.12);
+        color: var(--text-muted);
+        border-color: rgba(148, 163, 184, 0.22);
+      }
+
+      .cmd-desc {
+        margin: 0;
+        font-size: 0.85rem;
+        color: var(--text-muted);
+      }
+
+      .cmd-nl {
+        font-size: 0.78rem;
+        color: var(--text-dim);
+        font-family: var(--font-mono);
+      }
+
+      .cmd-nl span {
+        color: var(--teal);
+      }
+
+      .empty-state {
+        background: var(--bg-card);
+        border: 1px dashed var(--border-strong);
+        border-radius: var(--radius-sm);
+        padding: 24px;
+        text-align: center;
+        color: var(--text-muted);
+        font-size: 0.9rem;
+      }
+
+      /* Architecture & Guardrails */
+      .pipeline {
+        display: grid;
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        gap: 10px;
+        margin-bottom: 24px;
+      }
+
+      .pipe-step {
+        background: var(--bg-card);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-sm);
+        padding: 13px 12px;
+        position: relative;
+      }
+
+      .pipe-num {
+        font-family: var(--font-mono);
+        font-size: 0.69rem;
+        color: var(--amber);
+        margin-bottom: 5px;
+      }
+
+      .pipe-title {
+        font-size: 0.84rem;
+        font-weight: 600;
+        line-height: 1.3;
+      }
+
+      .pipe-sub {
+        margin-top: 5px;
+        font-size: 0.75rem;
+        color: var(--text-muted);
+      }
+
+      .guardrails-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 16px;
+      }
+
+      .guard-card {
+        background: var(--bg-card);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 20px;
+      }
+
+      .guard-card.enforced {
+        border-top: 2px solid var(--teal);
+      }
+
+      .guard-card.blocked {
+        border-top: 2px solid var(--rose);
+      }
+
+      .guard-card h3 {
+        margin: 0 0 12px;
+        font-size: 1.02rem;
+      }
+
+      .guard-list {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+      }
+
+      .guard-list li {
+        font-size: 0.87rem;
+        color: var(--text-muted);
+        padding-left: 18px;
+        position: relative;
+      }
+
+      .guard-card.enforced .guard-list li::before {
+        content: '✓';
+        position: absolute;
+        left: 0;
+        color: var(--teal);
+        font-weight: 700;
+      }
+
+      .guard-card.blocked .guard-list li::before {
+        content: '✕';
+        position: absolute;
+        left: 0;
+        color: var(--rose);
+        font-weight: 700;
+      }
+
+      /* Roadmap */
+      .roadmap-bar {
+        background: var(--bg-card);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 18px;
+        margin-bottom: 16px;
+      }
+
+      .roadmap-track-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 10px;
+        font-size: 0.85rem;
+        flex-wrap: wrap;
+      }
+
+      .progress-track {
+        height: 9px;
+        border-radius: 999px;
+        background: #06080d;
+        border: 1px solid var(--border);
+        overflow: hidden;
+      }
+
+      .progress-fill {
+        width: 78%;
+        height: 100%;
+        background: linear-gradient(90deg, var(--teal), var(--amber));
+        border-radius: 999px;
+      }
+
+      .roadmap-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 12px;
+      }
+
+      .phase-card {
+        background: var(--bg-card);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-sm);
+        padding: 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+      }
+
+      .phase-card.done {
+        border-color: rgba(45, 212, 191, 0.25);
+      }
+
+      .phase-card.next {
+        border-color: rgba(245, 158, 11, 0.35);
+      }
+
+      .phase-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .phase-id {
+        font-family: var(--font-mono);
+        font-size: 0.75rem;
+        font-weight: 700;
+        color: var(--text);
+      }
+
+      .phase-desc {
+        margin: 0;
+        font-size: 0.81rem;
+        color: var(--text-muted);
+      }
+
+      /* Footer */
+      .site-footer {
+        border-top: 1px solid var(--border);
+        padding: 26px 0 36px;
+        color: var(--text-dim);
+        font-size: 0.82rem;
+      }
+
+      .footer-inner {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 16px;
+        flex-wrap: wrap;
+      }
+
+      .footer-links {
+        display: flex;
+        gap: 14px;
+        font-family: var(--font-mono);
+        font-size: 0.78rem;
+      }
+
+      .footer-links a {
+        color: var(--teal);
+      }
+
+      .footer-links a:hover {
+        text-decoration: underline;
+      }
+
+      /* Responsive */
+      @media (max-width: 1020px) {
+        .hero-grid {
+          grid-template-columns: 1fr;
+        }
+        .bento-grid,
+        .integrations-grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .pipeline {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+        .roadmap-grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+
+      @media (max-width: 680px) {
+        .metric-pills,
+        .bento-grid,
+        .integrations-grid,
+        .cmd-grid,
+        .guardrails-grid,
+        .pipeline,
+        .roadmap-grid {
+          grid-template-columns: 1fr;
+        }
+        .header-inner {
+          gap: 10px;
+        }
+        .nav-links {
+          gap: 2px;
+        }
+        .nav-links a {
+          padding: 5px 8px;
+          font-size: 0.8rem;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container header-inner">
+        <div class="brand-group">
+          <a href="#top" class="brand-mark">
+            <span class="brand-icon" aria-hidden="true">G</span>
+            <span>GRAFF HQ</span>
+          </a>
+          <span class="version-pill">
+            <span class="pulse-dot" aria-hidden="true"></span>
+            v0.3.0 · 23 AI Tools · 11 Migrations
+          </span>
+        </div>
+        <nav class="nav-links" aria-label="Primary navigation">
+          <a href="#demo">Demo</a>
+          <a href="#capabilities">Capabilities</a>
+          <a href="#integrations">Integrations</a>
+          <a href="#commands">Commands</a>
+          <a href="#safety">Safety</a>
+          <a href="#roadmap">Roadmap</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="top">
+      <!-- 1. Hero + Interactive Telegram Simulator -->
+      <section id="demo" class="hero-section">
+        <div class="container hero-grid">
+          <div>
+            <div class="hero-kicker">
+              Single-Owner · NestJS 11 · PostgreSQL 17 · BullMQ 6
+            </div>
+            <h1 class="hero-title">
+              Your Private AI Command Center in
+              <span class="accent">Telegram</span>
+            </h1>
+            <p class="hero-lead">
+              GRAFF HQ unifies tasks, verbatim notes, atomic plans, recurring
+              reminders, read-only work briefings (Git, GitHub, Odoo, Gmail,
+              Calendar), second-brain search, and HeadHunter alerts inside one
+              owner-isolated bot with deterministic Zod tool boundaries and a
+              hard $10/month AI budget.
+            </p>
+
+            <div class="metric-pills">
+              <div class="metric-pill">
+                <span class="metric-badge amber">23</span>
+                <span class="metric-label">Typed Zod Tools</span>
+              </div>
+              <div class="metric-pill">
+                <span class="metric-badge teal">11</span>
+                <span class="metric-label">Postgres Migrations</span>
+              </div>
+              <div class="metric-pill">
+                <span class="metric-badge indigo">$10/mo</span>
+                <span class="metric-label">Hard Budget Cap</span>
+              </div>
+              <div class="metric-pill">
+                <span class="metric-badge emerald">0</span>
+                <span class="metric-label">Silent External Writes</span>
+              </div>
+            </div>
+
+            <div class="quickstart-box">
+              <div class="quickstart-top">
+                <span class="quickstart-label">Quick Start (Host / Local)</span>
+                <span class="mono" style="font-size: 0.74rem; color: #94a3b8"
+                  >Node 24 LTS · pnpm 10 · TZ=Asia/Tashkent</span
+                >
+              </div>
+              <div class="quickstart-cmd">
+                <code>pnpm build &amp;&amp; pnpm start</code>
+                <button
+                  type="button"
+                  class="copy-btn"
+                  data-copy="pnpm build && pnpm start"
+                >
+                  Copy
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div
+            class="sim-shell"
+            aria-label="Interactive Telegram Command Simulator"
+          >
+            <div
+              class="sim-tabs"
+              role="tablist"
+              aria-label="Simulator scenarios"
+            >
+              <button
+                type="button"
+                class="sim-tab active"
+                role="tab"
+                aria-selected="true"
+                data-scenario="plan"
+              >
+                Atomic Plan
+              </button>
+              <button
+                type="button"
+                class="sim-tab"
+                role="tab"
+                aria-selected="false"
+                data-scenario="briefing"
+              >
+                Work Briefing
+              </button>
+              <button
+                type="button"
+                class="sim-tab"
+                role="tab"
+                aria-selected="false"
+                data-scenario="brain"
+              >
+                Second Brain
+              </button>
+              <button
+                type="button"
+                class="sim-tab"
+                role="tab"
+                aria-selected="false"
+                data-scenario="hh"
+              >
+                HH Alerts
+              </button>
+              <button
+                type="button"
+                class="sim-tab"
+                role="tab"
+                aria-selected="false"
+                data-scenario="ops"
+              >
+                Ops Alert &amp; Q&amp;A
+              </button>
+            </div>
+            <div class="tg-topbar">
+              <div class="tg-peer">
+                <span class="tg-avatar" aria-hidden="true">HQ</span>
+                <div>
+                  <div class="tg-name">GRAFF HQ Bot</div>
+                  <div class="tg-meta">owner allowlisted · Asia/Tashkent</div>
+                </div>
+              </div>
+              <button type="button" id="sim-reset" class="sim-reset">
+                Reset Demo
+              </button>
+            </div>
+            <div id="tg-feed" class="tg-feed" aria-live="polite"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. Capabilities Bento Grid -->
+      <section id="capabilities" class="section">
+        <div class="container">
+          <div class="section-head">
+            <div>
+              <div class="eyebrow">Capabilities · What It Does For You</div>
+              <h2 class="section-title">
+                Six Tightly Scoped Operational Pillars
+              </h2>
+              <p class="section-sub">
+                Every workflow runs without AI when needed, persists state to
+                PostgreSQL 17 before acknowledging Telegram, and isolates
+                external reads behind explicit owner checks.
+              </p>
+            </div>
+          </div>
+
+          <div class="bento-grid">
+            <article class="bento-card">
+              <span
+                class="card-icon"
+                style="background: var(--amber-soft); color: var(--amber)"
+                >01</span
+              >
+              <h3>Tasks &amp; Notes CRUD</h3>
+              <p>
+                Full lifecycle management with explicit
+                <code>DueKind</code> (<code>NONE</code>, <code>DATE</code>,
+                <code>TIME</code>), verbatim note capture, one-way opt-in
+                Obsidian export, confirmed deletes, and atomic compound
+                <code>/plan</code> creation.
+              </p>
+              <div class="tag-row">
+                <span class="code-tag">/addtask</span>
+                <span class="code-tag">/tasks</span>
+                <span class="code-tag">/today</span>
+                <span class="code-tag">/done</span>
+                <span class="code-tag">/reopen</span>
+                <span class="code-tag">/edittask</span>
+                <span class="code-tag">/editdue</span>
+                <span class="code-tag">/deletetask</span>
+                <span class="code-tag">/note</span>
+                <span class="code-tag">/editnote</span>
+                <span class="code-tag">/appendnote</span>
+                <span class="code-tag">/deletenote</span>
+                <span class="code-tag">/plan</span>
+              </div>
+            </article>
+
+            <article class="bento-card">
+              <span
+                class="card-icon"
+                style="background: var(--teal-soft); color: var(--teal)"
+                >02</span
+              >
+              <h3>One-Tap Inline Buttons &amp; Reminders</h3>
+              <p>
+                BullMQ + PostgreSQL one-off, daily, and weekly reminders that
+                recover across restarts. Interactive callbacks include
+                <code>[⏰ Snooze 1h]</code>, <code>[🌅 Tomorrow 09:00]</code>,
+                <code>[✓ #n]</code>, and <code>[✅ Confirm]</code>, plus bounded
+                voice notes via <code>ffmpeg</code> + OpenAI.
+              </p>
+              <div class="tag-row">
+                <span class="code-tag">/remind</span>
+                <span class="code-tag">Snooze 1h</span>
+                <span class="code-tag">Tomorrow 09:00</span>
+                <span class="code-tag">ffmpeg WebM</span>
+                <span class="code-tag">Voice AI</span>
+              </div>
+            </article>
+
+            <article class="bento-card">
+              <span
+                class="card-icon"
+                style="background: var(--indigo-soft); color: var(--indigo)"
+                >03</span
+              >
+              <h3>Work Hub &amp; Scheduled Briefings</h3>
+              <p>
+                Read-only connectors across Local Git (up to 10), GitHub (up to
+                10), Multi-Instance Odoo (up to 5), Gmail, and Google Calendar,
+                synthesized into source-linked 08:00/19:00 briefings.
+              </p>
+              <div class="tag-row">
+                <span class="code-tag">/work</span>
+                <span class="code-tag">/briefing</span>
+                <span class="code-tag">/connections</span>
+                <span class="code-tag">08:00 / 19:00</span>
+                <span class="code-tag">Read-Only</span>
+              </div>
+            </article>
+
+            <article class="bento-card">
+              <span
+                class="card-icon"
+                style="background: var(--emerald-soft); color: var(--emerald)"
+                >04</span
+              >
+              <h3>Unified Second Brain &amp; Q&amp;A</h3>
+              <p>
+                Owner-scoped <code>/search</code> queries all 4 tables (Tasks,
+                Notes, Research links, Tracked jobs) at once. Citation-grounded
+                <code>/ask</code> answers with <code>[T#n]</code>,
+                <code>[N#n]</code>, <code>[R#n]</code>, <code>[J#n]</code> and
+                supports recent-context conversational follow-ups.
+              </p>
+              <div class="tag-row">
+                <span class="code-tag">/search</span>
+                <span class="code-tag">/ask</span>
+                <span class="code-tag">4 Tables</span>
+                <span class="code-tag">Recent Context</span>
+              </div>
+            </article>
+
+            <article class="bento-card">
+              <span
+                class="card-icon"
+                style="background: var(--amber-soft); color: var(--amber)"
+                >05</span
+              >
+              <h3>Research &amp; Career / HeadHunter</h3>
+              <p>
+                Private <code>/research</code> URLs (never auto-fetched),
+                forwarded public channel posts, note-only
+                <code>/digest research</code>, opt-in <code>/xsearch</code>, HH
+                Autosearch Gmail alerts (<code>/hhalerts</code>,
+                <code>/hhfind</code>), <code>@hh_rabota_bot</code> bridge,
+                <code>/jobsave</code> tracking, and evidence-grounded
+                <code>/draft</code>.
+              </p>
+              <div class="tag-row">
+                <span class="code-tag">/research</span>
+                <span class="code-tag">/digest research</span>
+                <span class="code-tag">/xsearch</span>
+                <span class="code-tag">/hhalerts</span>
+                <span class="code-tag">@hh_rabota_bot</span>
+                <span class="code-tag">/draft</span>
+              </div>
+            </article>
+
+            <article class="bento-card">
+              <span
+                class="card-icon"
+                style="background: var(--rose-soft); color: var(--rose)"
+                >06</span
+              >
+              <h3>Budget, Privacy &amp; Operator Alerts</h3>
+              <p>
+                Check spend anytime with <code>/budget</code>. Every paid call
+                reserves against a $10/mo <code>AiUsage</code> ledger. Proactive
+                alerts watch 80%/100% budget, 5.5-day Google token age, and
+                terminal failed reminders, with 7-day input retention.
+              </p>
+              <div class="tag-row">
+                <span class="code-tag">/budget</span>
+                <span class="code-tag">$10/mo Cap</span>
+                <span class="code-tag">80%/100% Alert</span>
+                <span class="code-tag">5.5d Token Watch</span>
+                <span class="code-tag">7d Retention</span>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. Filterable Integrations Matrix -->
+      <section id="integrations" class="section">
+        <div class="container">
+          <div class="section-head">
+            <div>
+              <div class="eyebrow">Integrations &amp; Boundaries</div>
+              <h2 class="section-title">13 Connected &amp; Planned Adapters</h2>
+              <p class="section-sub">
+                Filter by domain to inspect every service’s live readiness,
+                environment/command hook, and enforced security boundary.
+              </p>
+            </div>
+          </div>
+
+          <div
+            class="filter-bar"
+            id="integration-filters"
+            role="group"
+            aria-label="Filter integrations by category"
+          >
+            <button
+              type="button"
+              class="filter-pill active"
+              data-int-filter="all"
+            >
+              All (13)
+            </button>
+            <button type="button" class="filter-pill" data-int-filter="core">
+              Core &amp; AI
+            </button>
+            <button type="button" class="filter-pill" data-int-filter="work">
+              Work Hub
+            </button>
+            <button type="button" class="filter-pill" data-int-filter="career">
+              Career &amp; Research
+            </button>
+            <button type="button" class="filter-pill" data-int-filter="planned">
+              Planned
+            </button>
+          </div>
+
+          <div id="integrations-grid" class="integrations-grid"></div>
+        </div>
+      </section>
+
+      <!-- 4. Searchable Command & 23-Tool Explorer -->
+      <section id="commands" class="section">
+        <div class="container">
+          <div class="section-head">
+            <div>
+              <div class="eyebrow">Command &amp; 23-Tool Explorer</div>
+              <h2 class="section-title">
+                Every Telegram Command &amp; Zod Tool Contract
+              </h2>
+              <p class="section-sub">
+                Search by command, natural-language prompt, or Zod tool name.
+                Click any tool chip to filter or click Copy on any command.
+              </p>
+            </div>
+          </div>
+
+          <div class="tools-strip">
+            <div class="tools-strip-title">
+              23 Typed Zod Tools in src/tools/catalog.ts (click to filter)
+            </div>
+            <div id="tool-chips" class="tool-pills-wrap"></div>
+          </div>
+
+          <div class="cmd-controls">
+            <div class="search-row">
+              <div class="search-input-wrap">
+                <input
+                  id="cmd-search"
+                  class="search-input"
+                  type="search"
+                  placeholder="Filter commands, descriptions, or Zod tool names (e.g. /budget, Odoo, proposeDelete)..."
+                  aria-label="Filter Telegram commands"
+                />
+              </div>
+              <span id="cmd-count" class="cmd-count"></span>
+            </div>
+            <div
+              class="filter-bar"
+              id="cmd-filters"
+              role="group"
+              aria-label="Filter commands by category"
+              style="margin-bottom: 0"
+            >
+              <button
+                type="button"
+                class="filter-pill active"
+                data-cmd-cat="all"
+              >
+                All
+              </button>
+              <button type="button" class="filter-pill" data-cmd-cat="Tasks">
+                Tasks
+              </button>
+              <button
+                type="button"
+                class="filter-pill"
+                data-cmd-cat="Notes & Plans"
+              >
+                Notes &amp; Plans
+              </button>
+              <button
+                type="button"
+                class="filter-pill"
+                data-cmd-cat="Reminders"
+              >
+                Reminders
+              </button>
+              <button
+                type="button"
+                class="filter-pill"
+                data-cmd-cat="Search & AI"
+              >
+                Search &amp; AI
+              </button>
+              <button
+                type="button"
+                class="filter-pill"
+                data-cmd-cat="Work & Ops"
+              >
+                Work &amp; Ops
+              </button>
+              <button type="button" class="filter-pill" data-cmd-cat="Research">
+                Research
+              </button>
+              <button
+                type="button"
+                class="filter-pill"
+                data-cmd-cat="Career & HH"
+              >
+                Career &amp; HH
+              </button>
+            </div>
+          </div>
+
+          <div id="cmd-grid" class="cmd-grid"></div>
+        </div>
+      </section>
+
+      <!-- 5. Architecture Pipeline & Zero-Trust Guardrails -->
+      <section id="safety" class="section">
+        <div class="container">
+          <div class="section-head">
+            <div>
+              <div class="eyebrow">
+                Architecture &amp; Zero-Trust Guardrails
+              </div>
+              <h2 class="section-title">
+                Deterministic Pipeline from Inbox to Outbox
+              </h2>
+              <p class="section-sub">
+                Network and AI calls always finish before PostgreSQL
+                transactions open. Domain mutations, lease release, and reply
+                outbox rows commit atomically.
+              </p>
+            </div>
+          </div>
+
+          <div class="pipeline" aria-label="Execution pipeline">
+            <div class="pipe-step">
+              <div class="pipe-num">STEP 01</div>
+              <div class="pipe-title">Telegram Private Chat</div>
+              <div class="pipe-sub">
+                grammY polling offset + PG advisory lock; allowlist check
+              </div>
+            </div>
+            <div class="pipe-step">
+              <div class="pipe-num">STEP 02</div>
+              <div class="pipe-title">Durable Inbox + Lease</div>
+              <div class="pipe-sub">
+                Persist <code>TelegramUpdate</code> &amp; callback before ack
+              </div>
+            </div>
+            <div class="pipe-step">
+              <div class="pipe-num">STEP 03</div>
+              <div class="pipe-title">
+                Orchestrator + 23 Zod Tools + $10 Budget
+              </div>
+              <div class="pipe-sub">
+                Strict Zod validation &amp; transactional
+                <code>AiUsage</code> reserve
+              </div>
+            </div>
+            <div class="pipe-step">
+              <div class="pipe-num">STEP 04</div>
+              <div class="pipe-title">Owner-Scoped Services</div>
+              <div class="pipe-sub">
+                Re-enforces <code>auth.requireOwner</code> &amp; work owner
+              </div>
+            </div>
+            <div class="pipe-step">
+              <div class="pipe-num">STEP 05</div>
+              <div class="pipe-title">Atomic Postgres Tx + Outbox</div>
+              <div class="pipe-sub">
+                Commits domain row, <code>ExecutionRecord</code>,
+                <code>OutboundMessage</code>
+              </div>
+            </div>
+            <div class="pipe-step">
+              <div class="pipe-num">STEP 06</div>
+              <div class="pipe-title">Telegram</div>
+              <div class="pipe-sub">
+                Outbox delivery with owner re-check &amp; inline buttons
+              </div>
+            </div>
+          </div>
+
+          <div class="guardrails-grid">
+            <div class="guard-card enforced">
+              <h3>Always Enforced</h3>
+              <ul class="guard-list">
+                <li>
+                  PostgreSQL 17 is the single system of record; Redis/BullMQ
+                  carries IDs only, never private text.
+                </li>
+                <li>
+                  Owner isolation checked at transport, domain services, and
+                  outbox delivery time.
+                </li>
+                <li>
+                  No network, Git, Odoo, Google, or LLM calls inside Prisma
+                  transactions.
+                </li>
+                <li>
+                  Conservative AI cost reserved transactionally in
+                  <code>AiUsage</code> before every paid call.
+                </li>
+                <li>
+                  Explicit <code>DueKind</code> (<code>NONE</code> |
+                  <code>DATE</code> | <code>TIME</code>) and IANA timezone
+                  preservation (default <code>Asia/Tashkent</code>).
+                </li>
+                <li>
+                  <code>/ready</code> verifies exact SHA-256 checksums of all 11
+                  migrations in <code>prisma/migrations/</code>.
+                </li>
+              </ul>
+            </div>
+
+            <div class="guard-card blocked">
+              <h3>Never Allowed</h3>
+              <ul class="guard-list">
+                <li>
+                  No silent external writes — never sends emails, submits job
+                  applications, or mutates Git/Odoo/Google accounts.
+                </li>
+                <li>
+                  No raw SQL, filesystem paths, shell execution, or
+                  <code>ownerId</code> arguments from AI tool calls.
+                </li>
+                <li>
+                  No secret logging — raw messages, prompts, transcripts, OAuth
+                  tokens, and API keys stay redacted.
+                </li>
+                <li>
+                  No HeadHunter scraping or browser automation (HH closed its
+                  job-seeker API; uses Gmail Autosearch &amp;
+                  <code>@hh_rabota_bot</code>).
+                </li>
+                <li>
+                  No silent provider failover between OpenAI and DeepSeek;
+                  commands work even when <code>LLM_PROVIDER=none</code>.
+                </li>
+                <li>
+                  No arbitrary URL fetching for user research links or prompt
+                  execution from forwarded channel posts.
+                </li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. Roadmap (Phases 0-6) -->
+      <section id="roadmap" class="section">
+        <div class="container">
+          <div class="section-head">
+            <div>
+              <div class="eyebrow">Delivery Roadmap · Phases 0–6</div>
+              <h2 class="section-title">
+                Phases 0–4 &amp; 5A Complete · MTProto, 5B &amp; 6 Ahead
+              </h2>
+              <p class="section-sub">
+                Built incrementally with additive PostgreSQL migrations, unit
+                specs, PGlite embedded suites, and native Docker PostgreSQL +
+                Redis verification.
+              </p>
+            </div>
+          </div>
+
+          <div class="roadmap-bar">
+            <div class="roadmap-track-head">
+              <strong>Platform Progress — v0.3.0</strong>
+              <span class="mono" style="color: var(--teal)"
+                >Phases 0, 1, 2, 3, 4, 5A Complete · Next: Live Connections,
+                MTProto / 5B &amp; Phase 6 VPS</span
+              >
+            </div>
+            <div
+              class="progress-track"
+              role="progressbar"
+              aria-valuenow="78"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-label="GRAFF HQ roadmap progress"
+            >
+              <div class="progress-fill"></div>
+            </div>
+          </div>
+
+          <div class="roadmap-grid">
+            <article class="phase-card done">
+              <div class="phase-top">
+                <span class="phase-id">PHASE 0</span>
+                <span class="status-pill status-ready">Complete</span>
+              </div>
+              <p class="phase-desc">
+                NestJS modular monolith, Zod config, Docker Compose, health
+                checks, safe error redaction, and CI baseline.
+              </p>
+            </article>
+
+            <article class="phase-card done">
+              <div class="phase-top">
+                <span class="phase-id">PHASE 1</span>
+                <span class="status-pill status-ready">Complete</span>
+              </div>
+              <p class="phase-desc">
+                Durable Telegram inbox/outbox, advisory-locked polling, leases,
+                OpenAI/DeepSeek adapters, dates, and $10 budget ledger.
+              </p>
+            </article>
+
+            <article class="phase-card done">
+              <div class="phase-top">
+                <span class="phase-id">PHASE 2</span>
+                <span class="status-pill status-ready">Complete</span>
+              </div>
+              <p class="phase-desc">
+                BullMQ one-off &amp; recurring reminders, voice transcription +
+                <code>ffmpeg</code> remux, verbatim notes, Obsidian export,
+                atomic <code>/plan</code>, and 08:00/19:00 briefings.
+              </p>
+            </article>
+
+            <article class="phase-card done">
+              <div class="phase-top">
+                <span class="phase-id">PHASE 3</span>
+                <span class="status-pill status-ready">Complete</span>
+              </div>
+              <p class="phase-desc">
+                Read-only Work Hub (Local Git, GitHub, Multi-Odoo, Gmail,
+                Calendar), research links, forwarded posts, digests, and opt-in
+                X Search.
+              </p>
+            </article>
+
+            <article class="phase-card done">
+              <div class="phase-top">
+                <span class="phase-id">PHASE 4</span>
+                <span class="status-pill status-ready">Complete</span>
+              </div>
+              <p class="phase-desc">
+                Career preferences, vacancy tracking (<code>/jobsave</code>,
+                <code>/joblist</code>), evidence-anchored <code>/draft</code>,
+                HH Autosearch Gmail alerts, and <code>@hh_rabota_bot</code>.
+              </p>
+            </article>
+
+            <article class="phase-card done">
+              <div class="phase-top">
+                <span class="phase-id">PHASE 5A</span>
+                <span class="status-pill status-ready">Complete</span>
+              </div>
+              <p class="phase-desc">
+                Unified 4-table <code>/search</code>, citation-grounded
+                <code>/ask</code>, Telegram inline buttons,
+                <code>/budget</code>, proactive operator alerts, and
+                recent-history Q&amp;A.
+              </p>
+            </article>
+
+            <article class="phase-card next">
+              <div class="phase-top">
+                <span class="phase-id">MTPROTO &amp; 5B</span>
+                <span class="status-pill status-planned">Planned</span>
+              </div>
+              <p class="phase-desc">
+                Allowlisted Telegram MTProto channel reader plus stateful
+                multi-step checkpoint/interrupt orchestration where warranted.
+              </p>
+            </article>
+
+            <article class="phase-card next">
+              <div class="phase-top">
+                <span class="phase-id">PHASE 6</span>
+                <span class="status-pill status-planned">Planned</span>
+              </div>
+              <p class="phase-desc">
+                24/7 VPS deployment kit, automated encrypted offsite backup
+                schedule, TLS/monitoring, and live external account rollout.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <div>
+          GRAFF HQ v0.3.0 · Static mission-control overview served with zero
+          secrets or user data · Default TZ: <code>Asia/Tashkent</code>
+        </div>
+        <div class="footer-links">
+          <a href="/health">/health</a>
+          <a href="/ready">/ready</a>
+        </div>
+      </div>
+    </footer>
+
+    <script>
+      (function () {
+        'use strict';
+
+        // 1. Copy buttons (delegated)
+        document.addEventListener('click', function (ev) {
+          var target = ev.target;
+          if (!(target instanceof HTMLElement)) return;
+          var btn = target.closest('[data-copy]');
+          if (!btn) return;
+          var text = btn.getAttribute('data-copy') || '';
+          if (!text) return;
+
+          var finish = function () {
+            var prev = btn.textContent;
+            btn.textContent = 'Copied';
+            btn.classList.add('copied');
+            window.setTimeout(function () {
+              btn.textContent = prev || 'Copy';
+              btn.classList.remove('copied');
+            }, 1400);
+          };
+
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(finish, finish);
+          } else {
+            var ta = document.createElement('textarea');
+            ta.value = text;
+            ta.setAttribute('readonly', '');
+            ta.style.position = 'absolute';
+            ta.style.left = '-9999px';
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+              document.execCommand('copy');
+            } catch (_err) {
+              // ignore fallback errors
+            }
+            document.body.removeChild(ta);
+            finish();
+          }
+        });
+
+        // 2. Interactive Telegram Command Simulator
+        var tgFeed = document.getElementById('tg-feed');
+        var simTabs = Array.prototype.slice.call(
+          document.querySelectorAll('.sim-tab'),
+        );
+        var simReset = document.getElementById('sim-reset');
+        var activeScenario = 'plan';
+
+        function buildMessageEl(msg) {
+          var row = document.createElement('div');
+          row.className = 'msg-row ' + msg.role + (msg.alert ? ' alert' : '');
+
+          var bubble = document.createElement('div');
+          bubble.className = 'msg-bubble';
+
+          // Render safe structured lines with optional citation spans
+          var parts = msg.text.split(
+            /(\[(?:T|N|R|J)#\d+\]|\[(?:GitHub|Odoo|Gmail|Calendar)\])/g,
+          );
+          parts.forEach(function (part) {
+            if (
+              /^\[(?:T|N|R|J)#\d+\]$/.test(part) ||
+              /^\[(?:GitHub|Odoo|Gmail|Calendar)\]$/.test(part)
+            ) {
+              var span = document.createElement('span');
+              span.className = 'msg-cite';
+              span.textContent = part;
+              bubble.appendChild(span);
+            } else {
+              bubble.appendChild(document.createTextNode(part));
+            }
+          });
+
+          if (msg.buttons && msg.buttons.length) {
+            var kbd = document.createElement('div');
+            kbd.className = 'inline-kbd';
+            msg.buttons.forEach(function (b) {
+              var btn = document.createElement('button');
+              btn.type = 'button';
+              btn.className =
+                'tg-inline-btn' + (b.secondary ? ' secondary' : '');
+              btn.textContent = b.label;
+              btn.addEventListener('click', function () {
+                if (btn.disabled) return;
+                if (b.groupSingle) {
+                  Array.prototype.slice
+                    .call(kbd.querySelectorAll('button'))
+                    .forEach(function (peer) {
+                      peer.disabled = true;
+                    });
+                  btn.classList.add('picked');
+                } else {
+                  btn.disabled = true;
+                  btn.classList.add('picked');
+                }
+
+                tgFeed.appendChild(
+                  buildMessageEl({
+                    role: 'user',
+                    text: b.tapText,
+                    time: 'just now · callback_query',
+                  }),
+                );
+                tgFeed.appendChild(
+                  buildMessageEl({
+                    role: 'bot',
+                    text: b.replyText,
+                    time: 'just now · Outbox committed',
+                  }),
+                );
+              });
+              kbd.appendChild(btn);
+            });
+            bubble.appendChild(kbd);
+          }
+
+          row.appendChild(bubble);
+
+          if (msg.time) {
+            var timeEl = document.createElement('div');
+            timeEl.className = 'msg-time';
+            timeEl.textContent = msg.time;
+            row.appendChild(timeEl);
+          }
+          return row;
+        }
+
+        var scenarios = {
+          plan: function () {
+            return [
+              {
+                role: 'user',
+                text: '/plan Finish Q4 report | Note: verify Odoo numbers',
+                time: '09:12 · TelegramUpdate #841',
+              },
+              {
+                role: 'bot',
+                text:
+                  'Pending compound plan (expires in 24h):\n' +
+                  '• Task: Finish Q4 report (DueKind: NONE)\n' +
+                  '• Note: verify Odoo numbers\n\n' +
+                  'Tap below to commit both in one PostgreSQL transaction or cancel:',
+                time: '09:12 · proposeTaskAndNote',
+                buttons: [
+                  {
+                    label: '✅ Confirm plan',
+                    groupSingle: true,
+                    tapText: 'Tapped [✅ Confirm plan] → /confirmplan 9a4f...',
+                    replyText:
+                      'Committed atomically:\n• Created task #12: Finish Q4 report\n• Created note #8: verify Odoo numbers',
+                  },
+                  {
+                    label: '❌ Cancel',
+                    secondary: true,
+                    groupSingle: true,
+                    tapText: 'Tapped [❌ Cancel] → /cancel',
+                    replyText: 'Cancelled pending plan. Nothing was saved.',
+                  },
+                ],
+              },
+            ];
+          },
+          briefing: function () {
+            return [
+              {
+                role: 'user',
+                text: '/briefing',
+                time: '08:00 · Asia/Tashkent',
+              },
+              {
+                role: 'bot',
+                text:
+                  'Morning Work Briefing (read-only synthesis):\n\n' +
+                  '[GitHub] graff-hq#42 — Add site route & interactive docs (open)\n' +
+                  '[Odoo] Polychemicals #184 — Reconcile Q4 warehouse transfers (assigned)\n' +
+                  '[Gmail] Unread header: Ops Lead — "Monthly closing checklist"\n' +
+                  '[Calendar] 10:30 Engineering Sync (30m)\n\n' +
+                  'Open Tasks & Reminders:\n' +
+                  '• Task #4: Review migration checksums (Due: today)\n' +
+                  '• Reminder #2: Check evening report (Daily 18:00)',
+                time: '08:00 · getWorkBriefing · 0 external writes',
+              },
+            ];
+          },
+          brain: function () {
+            return [
+              {
+                role: 'user',
+                text: '/ask what did I save about Odoo?',
+                time: '11:04 · Unified Second Brain',
+              },
+              {
+                role: 'bot',
+                text:
+                  'Grounded answer from your PostgreSQL records:\n\n' +
+                  '• [T#1] Task: Verify Odoo Polychemicals assignee ID (open)\n' +
+                  '• [N#1] Note: Odoo 19 uses json2 API; legacy instances use jsonrpc\n' +
+                  '• [R#1] Research: https://odoo.com/documentation/19.0/developer/reference/external_api.html\n' +
+                  '• [J#1] Tracked job: Odoo Backend Engineer (status: saved)\n\n' +
+                  'Note: Forwarded public channel posts stay excluded from AI prompts.',
+                time: '11:04 · askKnowledge · 4 tables searched',
+              },
+            ];
+          },
+          hh: function () {
+            return [
+              {
+                role: 'bot',
+                text:
+                  'HH Autosearch Digest (deduplicated from Gmail gmail.readonly):\n\n' +
+                  '1) Backend TypeScript / NestJS Developer — Tashkent\n' +
+                  '   https://hh.uz/vacancy/1184021\n' +
+                  '2) Senior Node.js & PostgreSQL Engineer — Remote\n' +
+                  '   https://hh.ru/vacancy/9823140\n\n' +
+                  'Tap a button to track a vacancy in /joblist:',
+                time: '12:30 · /hhalerts · @hh_rabota_bot compatible',
+                buttons: [
+                  {
+                    label: '💾 Save #1',
+                    groupSingle: false,
+                    tapText:
+                      'Tapped [💾 Save #1] → /jobsave https://hh.uz/vacancy/1184021',
+                    replyText:
+                      'Saved job #1 ("Backend TypeScript / NestJS Developer") into /joblist (status: saved).',
+                  },
+                  {
+                    label: '💾 Save #2',
+                    groupSingle: false,
+                    tapText:
+                      'Tapped [💾 Save #2] → /jobsave https://hh.ru/vacancy/9823140',
+                    replyText:
+                      'Saved job #2 ("Senior Node.js & PostgreSQL Engineer") into /joblist (status: saved).',
+                  },
+                ],
+              },
+            ];
+          },
+          ops: function () {
+            return [
+              {
+                role: 'bot',
+                alert: true,
+                text:
+                  '⚠️ Operator Alert: Google OAuth token age reached 5.5 days.\n' +
+                  'Testing-mode tokens expire at 7 days. Gmail & Calendar reads will pause unless refreshed.',
+                time: '14:00 · OPERATOR_ALERTS_ENABLED=true',
+              },
+              {
+                role: 'user',
+                text: 'what?',
+                time: '14:02 · Conversational follow-up',
+              },
+              {
+                role: 'bot',
+                text:
+                  'That warning refers to your Google Desktop OAuth token stored in data/credentials/google.json.\n\n' +
+                  'Because your OAuth consent screen is in Testing mode, refresh tokens expire every 7 days. Run `pnpm google:connect` on your host within ~36 hours so Gmail (/hhalerts, unread headers) and Calendar continue working.',
+                time: '14:02 · Recent 24h chat history context',
+              },
+            ];
+          },
+        };
+
+        function renderScenario(key) {
+          activeScenario = key;
+          simTabs.forEach(function (tab) {
+            var isMatch = tab.getAttribute('data-scenario') === key;
+            tab.classList.toggle('active', isMatch);
+            tab.setAttribute('aria-selected', isMatch ? 'true' : 'false');
+          });
+
+          tgFeed.innerHTML = '';
+          var factory = scenarios[key] || scenarios.plan;
+          factory().forEach(function (msg) {
+            tgFeed.appendChild(buildMessageEl(msg));
+          });
+        }
+
+        simTabs.forEach(function (tab) {
+          tab.addEventListener('click', function () {
+            renderScenario(tab.getAttribute('data-scenario') || 'plan');
+          });
+        });
+
+        if (simReset) {
+          simReset.addEventListener('click', function () {
+            renderScenario(activeScenario);
+          });
+        }
+
+        renderScenario('plan');
+
+        // 3. Filterable Integrations Matrix (All 13)
+        var integrations = [
+          {
+            name: 'Telegram Bot API',
+            category: 'core',
+            status: 'Ready',
+            statusClass: 'status-ready',
+            desc: 'Primary single-owner transport using grammY long polling, durable offset + advisory lock, leases, and inline keyboards.',
+            hook: 'TELEGRAM_BOT_TOKEN, TELEGRAM_ALLOWED_USER_IDS',
+            boundary:
+              'Private owner chats only; domain services never import grammY Context.',
+          },
+          {
+            name: 'OpenAI Responses & Voice',
+            category: 'core',
+            status: 'Ready',
+            statusClass: 'status-ready',
+            desc: 'Default LLM orchestrator (gpt-6-luna) plus bounded voice transcription (gpt-transcribe) with ffmpeg WebM remux.',
+            hook: 'LLM_PROVIDER=openai, OPENAI_API_KEY, VOICE_ENABLED',
+            boundary:
+              '23 strict Zod tools only; transactional $10/mo AiUsage reservation.',
+          },
+          {
+            name: 'DeepSeek Chat',
+            category: 'core',
+            status: 'Ready',
+            statusClass: 'status-ready',
+            desc: 'Explicitly selectable alternative Chat Completions provider with matching tool validation and budget accounting.',
+            hook: 'LLM_PROVIDER=deepseek, DEEPSEEK_API_KEY, DEEPSEEK_MODEL',
+            boundary:
+              'No silent failover from OpenAI; requires explicit configuration.',
+          },
+          {
+            name: 'PostgreSQL 17 + Redis / BullMQ',
+            category: 'core',
+            status: 'Ready',
+            statusClass: 'status-ready',
+            desc: 'System of record with 11 checksum-verified Prisma 7 migrations plus Redis/BullMQ delayed reminder execution.',
+            hook: 'DATABASE_URL, REDIS_URL, REMINDERS_ENABLED',
+            boundary:
+              'BullMQ payloads carry IDs only, never private message text.',
+          },
+          {
+            name: 'Obsidian Vault',
+            category: 'core',
+            status: 'Ready',
+            statusClass: 'status-ready',
+            desc: 'Opt-in one-way Markdown export of the configured owner’s saved notes into an existing local vault folder.',
+            hook: 'OBSIDIAN_VAULT_PATH',
+            boundary:
+              'One-way write only; never overwrites existing files or reads back state.',
+          },
+          {
+            name: 'Local Git (up to 10)',
+            category: 'work',
+            status: 'Read-Only',
+            statusClass: 'status-readonly',
+            desc: 'Inspects repository branch, status, and recent commit summaries across up to 10 allowlisted local checkouts.',
+            hook: 'WORK_LOCAL_REPOS, /work git, /briefing',
+            boundary:
+              'Strict allowlist + read-only git inspection; never commits or pushes.',
+          },
+          {
+            name: 'GitHub (up to 10)',
+            category: 'work',
+            status: 'Read-Only',
+            statusClass: 'status-readonly',
+            desc: 'Reads selected issues and pull requests across up to 10 configured repositories for /work and /briefing.',
+            hook: 'GITHUB_TOKEN, GITHUB_REPOSITORIES, GITHUB_USERNAME',
+            boundary:
+              'Scoped read-only queries; private to configured WORK_OWNER_TELEGRAM_ID.',
+          },
+          {
+            name: 'Odoo Multi-Instance (up to 5)',
+            category: 'work',
+            status: 'Read-Only',
+            statusClass: 'status-readonly',
+            desc: 'Connects to 1 single or up to 5 named Odoo instances via json2 (Odoo 19+) or legacy jsonrpc for assigned tasks & activities.',
+            hook: 'ODOO_INSTANCES (or ODOO_URL/API), ODOO_API=json2|jsonrpc',
+            boundary:
+              'Read-only API user/assignee; zero external record mutations.',
+          },
+          {
+            name: 'Gmail (metadata + readonly)',
+            category: 'work',
+            status: 'Read-Only',
+            statusClass: 'status-readonly',
+            desc: 'Reads unread email headers for work briefings and parses HeadHunter Autosearch alerts via PKCE Desktop OAuth.',
+            hook: 'pnpm google:connect, GOOGLE_TOKEN_KEY, /hhalerts',
+            boundary:
+              'Encrypted owner-only token file; never sends, archives, or deletes mail.',
+          },
+          {
+            name: 'Google Calendar',
+            category: 'work',
+            status: 'Read-Only',
+            statusClass: 'status-readonly',
+            desc: 'Fetches upcoming event metadata for daily work overviews and 08:00/19:00 scheduled briefings.',
+            hook: 'GOOGLE_CALENDAR_ID, /work calendar, /briefing',
+            boundary:
+              'Read-only metadata; 5.5-day token age monitored by operator alerts.',
+          },
+          {
+            name: 'HeadHunter (Autosearch + @hh_rabota_bot)',
+            category: 'career',
+            status: 'Email / Bot Bridge',
+            statusClass: 'status-bridge',
+            desc: 'Ingests HH Autosearch Gmail alerts and forwarded @hh_rabota_bot vacancy links into deduplicated digests and /joblist.',
+            hook: 'HH_ALERTS_ENABLED, /hhalerts, /hhfind, /jobsave',
+            boundary:
+              'HH public job-seeker API is closed; zero scraping or auto-applying.',
+          },
+          {
+            name: 'X / Grok Search',
+            category: 'career',
+            status: 'Opt-In Paid',
+            statusClass: 'status-paid',
+            desc: 'On-demand X search returning provider citations for /xsearch <topic> when explicitly enabled and budgeted.',
+            hook: 'XAI_SEARCH_ENABLED=true, XAI_API_KEY, XAI_SEARCH_RESERVE_USD',
+            boundary:
+              'Disabled by default; requires non-zero reservation in shared budget.',
+          },
+          {
+            name: 'MTProto Channel Reader & 24/7 VPS Kit',
+            category: 'planned',
+            status: 'Planned',
+            statusClass: 'status-planned',
+            desc: 'Upcoming allowlisted Telegram MTProto public channel reader (Phase 3/5B) and hardened VPS deployment + offsite backups (Phase 6).',
+            hook: 'Roadmap: MTProto / Phase 5B / Phase 6 VPS',
+            boundary:
+              'Will keep forwarded/channel text untrusted and isolated from prompts.',
+          },
+        ];
+
+        var intGrid = document.getElementById('integrations-grid');
+        var intFilters = Array.prototype.slice.call(
+          document.querySelectorAll('[data-int-filter]'),
+        );
+        var activeIntFilter = 'all';
+
+        function renderIntegrations() {
+          var list = integrations.filter(function (item) {
+            return (
+              activeIntFilter === 'all' || item.category === activeIntFilter
+            );
+          });
+          intGrid.innerHTML = '';
+          list.forEach(function (item) {
+            var card = document.createElement('article');
+            card.className = 'int-card';
+
+            var top = document.createElement('div');
+            top.className = 'int-top';
+            var title = document.createElement('h3');
+            title.className = 'int-name';
+            title.textContent = item.name;
+            var pill = document.createElement('span');
+            pill.className = 'status-pill ' + item.statusClass;
+            pill.textContent = item.status;
+            top.appendChild(title);
+            top.appendChild(pill);
+
+            var desc = document.createElement('p');
+            desc.className = 'int-desc';
+            desc.textContent = item.desc;
+
+            var meta = document.createElement('div');
+            meta.className = 'int-meta';
+
+            var kv1 = document.createElement('div');
+            kv1.className = 'int-kv';
+            var k1 = document.createElement('span');
+            k1.className = 'int-k';
+            k1.textContent = 'HOOK:';
+            var v1 = document.createElement('span');
+            v1.className = 'int-v mono';
+            v1.textContent = item.hook;
+            kv1.appendChild(k1);
+            kv1.appendChild(v1);
+
+            var kv2 = document.createElement('div');
+            kv2.className = 'int-kv';
+            var k2 = document.createElement('span');
+            k2.className = 'int-k';
+            k2.textContent = 'GUARD:';
+            var v2 = document.createElement('span');
+            v2.className = 'int-v';
+            v2.textContent = item.boundary;
+            kv2.appendChild(k2);
+            kv2.appendChild(v2);
+
+            meta.appendChild(kv1);
+            meta.appendChild(kv2);
+
+            card.appendChild(top);
+            card.appendChild(desc);
+            card.appendChild(meta);
+            intGrid.appendChild(card);
+          });
+        }
+
+        intFilters.forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            activeIntFilter = btn.getAttribute('data-int-filter') || 'all';
+            intFilters.forEach(function (b) {
+              b.classList.toggle('active', b === btn);
+            });
+            renderIntegrations();
+          });
+        });
+
+        renderIntegrations();
+
+        // 4. Searchable Command & 23-Tool Explorer
+        var zodTools = [
+          'createTask',
+          'listTasks',
+          'completeTask',
+          'reopenTask',
+          'editTask',
+          'editTaskDue',
+          'createNote',
+          'appendNote',
+          'searchNotes',
+          'createReminder',
+          'listReminders',
+          'cancelReminder',
+          'getWorkOverview',
+          'getWorkBriefing',
+          'connectionStatus',
+          'saveResearch',
+          'searchResearch',
+          'getResearchDigest',
+          'proposeTaskAndNote',
+          'proposeDelete',
+          'getBudgetStatus',
+          'searchKnowledge',
+          'askKnowledge',
+        ];
+
+        var commands = [
+          {
+            cmd: '/addtask <title>',
+            copy: '/addtask ',
+            cat: 'Tasks',
+            tool: 'createTask',
+            desc: 'Save a literal task with optional deterministic date/time parsing.',
+            nl: '“Finish GRAFF HQ schema tomorrow”',
+          },
+          {
+            cmd: '/tasks [open|done|all] [page]',
+            copy: '/tasks',
+            cat: 'Tasks',
+            tool: 'listTasks',
+            desc: 'List owner-scoped tasks with status, due date, or query filters.',
+            nl: '“list my open tasks”',
+          },
+          {
+            cmd: '/today',
+            copy: '/today',
+            cat: 'Tasks',
+            tool: 'listTasks',
+            desc: 'Show open tasks due today in the owner’s timezone.',
+            nl: '“what tasks are due today?”',
+          },
+          {
+            cmd: '/done <number>',
+            copy: '/done ',
+            cat: 'Tasks',
+            tool: 'completeTask',
+            desc: 'Mark a task complete by number (or tap [✓ #n] inline button).',
+            nl: '“mark task 4 done”',
+          },
+          {
+            cmd: '/reopen <number>',
+            copy: '/reopen ',
+            cat: 'Tasks',
+            tool: 'reopenTask',
+            desc: 'Reopen a completed task using its explicit number.',
+            nl: '“reopen task 4”',
+          },
+          {
+            cmd: '/edittask <number> <new title>',
+            copy: '/edittask ',
+            cat: 'Tasks',
+            tool: 'editTask',
+            desc: 'Rename an existing task with a literal new title.',
+            nl: '“rename task 4 to Audit Odoo keys”',
+          },
+          {
+            cmd: '/editdue <number> <date|none>',
+            copy: '/editdue ',
+            cat: 'Tasks',
+            tool: 'editTaskDue',
+            desc: 'Reschedule or clear a task deadline (preserves DueKind).',
+            nl: '“move task 4 due date to next monday”',
+          },
+          {
+            cmd: '/deletetask <number>',
+            copy: '/deletetask ',
+            cat: 'Tasks',
+            tool: 'proposeDelete',
+            desc: 'Prepare an expiring confirmation prompt before deleting a task.',
+            nl: '“delete task 4”',
+          },
+          {
+            cmd: '/note <text>',
+            copy: '/note ',
+            cat: 'Notes & Plans',
+            tool: 'createNote',
+            desc: 'Capture a verbatim note (and export one-way to Obsidian if set).',
+            nl: '“save a note: Automate weekly Polychemicals report”',
+          },
+          {
+            cmd: '/notes [search]',
+            copy: '/notes',
+            cat: 'Notes & Plans',
+            tool: 'searchNotes',
+            desc: 'List recent notes or search saved notes by text or number.',
+            nl: '“find my notes about Polychemicals”',
+          },
+          {
+            cmd: '/viewnote <number>',
+            copy: '/viewnote ',
+            cat: 'Notes & Plans',
+            tool: 'searchNotes',
+            desc: 'Read the full verbatim text of a single numbered note.',
+            nl: '“show note 3”',
+          },
+          {
+            cmd: '/editnote <number> <text>',
+            copy: '/editnote ',
+            cat: 'Notes & Plans',
+            tool: 'Deterministic',
+            desc: 'Replace the body of an existing note deterministically.',
+            nl: 'Command-only exact replacement',
+          },
+          {
+            cmd: '/appendnote <number> <text>',
+            copy: '/appendnote ',
+            cat: 'Notes & Plans',
+            tool: 'appendNote',
+            desc: 'Append literal text onto an existing numbered note.',
+            nl: '“append to note 3: check Odoo json2 endpoint”',
+          },
+          {
+            cmd: '/deletenote <number>',
+            copy: '/deletenote ',
+            cat: 'Notes & Plans',
+            tool: 'proposeDelete',
+            desc: 'Prepare an expiring confirmation prompt before deleting a note.',
+            nl: '“delete note 3”',
+          },
+          {
+            cmd: '/plan <task> | <note>',
+            copy: '/plan ',
+            cat: 'Notes & Plans',
+            tool: 'proposeTaskAndNote',
+            desc: 'Preview a compound task + note plan with 24h expiry & inline buttons.',
+            nl: '“plan task Check report and note verify Odoo numbers”',
+          },
+          {
+            cmd: '/confirmplan <id>',
+            copy: '/confirmplan ',
+            cat: 'Notes & Plans',
+            tool: 'Deterministic',
+            desc: 'Commit a pending compound plan in one atomic PostgreSQL transaction.',
+            nl: 'Triggered via [✅ Confirm plan] button',
+          },
+          {
+            cmd: '/confirmdelete <id>',
+            copy: '/confirmdelete ',
+            cat: 'Notes & Plans',
+            tool: 'Deterministic',
+            desc: 'Execute a previously proposed task or note deletion.',
+            nl: 'Triggered via [✅ Confirm] delete button',
+          },
+          {
+            cmd: '/cancel',
+            copy: '/cancel',
+            cat: 'Notes & Plans',
+            tool: 'Deterministic',
+            desc: 'Dismiss any active clarification, pending plan, or pending deletion.',
+            nl: 'Triggered via [❌ Cancel] button',
+          },
+          {
+            cmd: '/remind <when> <message>',
+            copy: '/remind tomorrow 09:00 ',
+            cat: 'Reminders',
+            tool: 'createReminder',
+            desc: 'Schedule one-off, daily, or weekly reminders in BullMQ + Postgres.',
+            nl: '“remind me every monday 9am review backups”',
+          },
+          {
+            cmd: '/reminders [all] [page]',
+            copy: '/reminders',
+            cat: 'Reminders',
+            tool: 'listReminders',
+            desc: 'List active reminders (or include sent/cancelled with all).',
+            nl: '“show my active reminders”',
+          },
+          {
+            cmd: '/cancelreminder <number>',
+            copy: '/cancelreminder ',
+            cat: 'Reminders',
+            tool: 'cancelReminder',
+            desc: 'Cancel a scheduled or recurring reminder by its number.',
+            nl: '“cancel reminder 2”',
+          },
+          {
+            cmd: '/search <query>',
+            copy: '/search ',
+            cat: 'Search & AI',
+            tool: 'searchKnowledge',
+            desc: 'Unified PostgreSQL search across tasks, notes, research links, and jobs.',
+            nl: '“search everything for Odoo”',
+          },
+          {
+            cmd: '/ask <question>',
+            copy: '/ask ',
+            cat: 'Search & AI',
+            tool: 'askKnowledge',
+            desc: 'Citation-grounded AI Q&A ([T#n], [N#n], [R#n], [J#n]) with fallback.',
+            nl: '“what did I save about Odoo?”',
+          },
+          {
+            cmd: '/work [source]',
+            copy: '/work',
+            cat: 'Work & Ops',
+            tool: 'getWorkOverview',
+            desc: 'Fetch live read-only snapshots from Git, GitHub, Odoo, Gmail, Calendar.',
+            nl: '“check my Odoo tasks and GitHub PRs”',
+          },
+          {
+            cmd: '/briefing [source]',
+            copy: '/briefing',
+            cat: 'Work & Ops',
+            tool: 'getWorkBriefing',
+            desc: 'Generate a source-linked AI briefing combining work records & tasks.',
+            nl: '“give me my morning work briefing”',
+          },
+          {
+            cmd: '/connections',
+            copy: '/connections',
+            cat: 'Work & Ops',
+            tool: 'connectionStatus',
+            desc: 'Inspect which work integrations are configured without remote calls.',
+            nl: '“which work sources are connected?”',
+          },
+          {
+            cmd: '/budget',
+            copy: '/budget',
+            cat: 'Work & Ops',
+            tool: 'getBudgetStatus',
+            desc: 'Show UTC billing-month AI spend, remaining $10 cap, and provider split.',
+            nl: '“how much AI budget is left this month?”',
+          },
+          {
+            cmd: '/research [add <url> | query]',
+            copy: '/research ',
+            cat: 'Research',
+            tool: 'saveResearch',
+            desc: 'Save private HTTPS URLs (never auto-fetched) or search saved research.',
+            nl: '“save research https://... note: Prisma 7 adapter”',
+          },
+          {
+            cmd: '/news [query]',
+            copy: '/news',
+            cat: 'Research',
+            tool: 'searchResearch',
+            desc: 'Alias to browse or filter saved research links and forwarded posts.',
+            nl: '“show my saved research links”',
+          },
+          {
+            cmd: '/digest research',
+            copy: '/digest research',
+            cat: 'Research',
+            tool: 'getResearchDigest',
+            desc: 'Summarize saved research notes (source pages are never fetched).',
+            nl: '“give me a research digest”',
+          },
+          {
+            cmd: '/xsearch <topic>',
+            copy: '/xsearch ',
+            cat: 'Research',
+            tool: 'Deterministic',
+            desc: 'Opt-in paid X/Grok search returning cited provider results.',
+            nl: 'Opt-in command (requires XAI_SEARCH_ENABLED=true)',
+          },
+          {
+            cmd: '/hhalerts [scan|status]',
+            copy: '/hhalerts',
+            cat: 'Career & HH',
+            tool: 'Deterministic',
+            desc: 'View deduplicated HeadHunter Autosearch email digests or scan Gmail now.',
+            nl: 'Email / @hh_rabota_bot bridge',
+          },
+          {
+            cmd: '/hhfind <text>',
+            copy: '/hhfind ',
+            cat: 'Career & HH',
+            tool: 'Deterministic',
+            desc: 'Filter locally stored HH alert vacancies by keyword.',
+            nl: 'Deterministic PostgreSQL filter',
+          },
+          {
+            cmd: '/jobsave <link> [note]',
+            copy: '/jobsave ',
+            cat: 'Career & HH',
+            tool: 'Deterministic',
+            desc: 'Track a vacancy privately in your owner-scoped job list.',
+            nl: 'Also triggered by [💾 Save #n] inline buttons',
+          },
+          {
+            cmd: '/joblist [status]',
+            copy: '/joblist',
+            cat: 'Career & HH',
+            tool: 'Deterministic',
+            desc: 'List tracked vacancies filtered by saved, reviewed, ignored, or applied.',
+            nl: 'Owner-scoped career tracker',
+          },
+          {
+            cmd: '/jobstatus <number> <status>',
+            copy: '/jobstatus ',
+            cat: 'Career & HH',
+            tool: 'Deterministic',
+            desc: 'Update a tracked vacancy status (saved | reviewed | ignored | applied).',
+            nl: 'Local record only — never auto-applies',
+          },
+          {
+            cmd: '/career',
+            copy: '/career',
+            cat: 'Career & HH',
+            tool: 'Deterministic',
+            desc: 'View and update private career preferences (roles, stack, locations).',
+            nl: 'Private preference store',
+          },
+          {
+            cmd: '/draft <role> | <employer> | <req> | <exp>',
+            copy: '/draft ',
+            cat: 'Career & HH',
+            tool: 'Deterministic',
+            desc: 'Prepare an evidence-anchored application draft without sending anything.',
+            nl: 'Strict factual grounding check',
+          },
+        ];
+
+        var toolChipsWrap = document.getElementById('tool-chips');
+        var cmdSearch = document.getElementById('cmd-search');
+        var cmdGrid = document.getElementById('cmd-grid');
+        var cmdCount = document.getElementById('cmd-count');
+        var cmdFilters = Array.prototype.slice.call(
+          document.querySelectorAll('[data-cmd-cat]'),
+        );
+        var activeCmdCat = 'all';
+
+        zodTools.forEach(function (toolName) {
+          var chip = document.createElement('button');
+          chip.type = 'button';
+          chip.className = 'tool-chip';
+          chip.textContent = toolName;
+          chip.addEventListener('click', function () {
+            cmdSearch.value = toolName;
+            activeCmdCat = 'all';
+            cmdFilters.forEach(function (b) {
+              b.classList.toggle(
+                'active',
+                b.getAttribute('data-cmd-cat') === 'all',
+              );
+            });
+            renderCommands();
+          });
+          toolChipsWrap.appendChild(chip);
+        });
+
+        function renderCommands() {
+          var q = (cmdSearch.value || '').trim().toLowerCase();
+          var filtered = commands.filter(function (c) {
+            var catMatch = activeCmdCat === 'all' || c.cat === activeCmdCat;
+            if (!catMatch) return false;
+            if (!q) return true;
+            return (
+              c.cmd.toLowerCase().indexOf(q) !== -1 ||
+              c.desc.toLowerCase().indexOf(q) !== -1 ||
+              c.tool.toLowerCase().indexOf(q) !== -1 ||
+              c.nl.toLowerCase().indexOf(q) !== -1 ||
+              c.cat.toLowerCase().indexOf(q) !== -1
+            );
+          });
+
+          cmdCount.textContent =
+            filtered.length + ' of ' + commands.length + ' commands';
+          cmdGrid.innerHTML = '';
+
+          if (!filtered.length) {
+            var empty = document.createElement('div');
+            empty.className = 'empty-state';
+            empty.textContent =
+              'No commands or Zod tools matched "' +
+              cmdSearch.value.trim() +
+              '". Clear the search box to see all ' +
+              commands.length +
+              ' commands.';
+            cmdGrid.appendChild(empty);
+            return;
+          }
+
+          filtered.forEach(function (c) {
+            var card = document.createElement('article');
+            card.className = 'cmd-card';
+
+            var head = document.createElement('div');
+            head.className = 'cmd-head';
+
+            var syntax = document.createElement('code');
+            syntax.className = 'cmd-syntax';
+            syntax.textContent = c.cmd;
+
+            var actions = document.createElement('div');
+            actions.className = 'cmd-actions';
+
+            var badge = document.createElement('span');
+            badge.className =
+              'tool-badge' + (c.tool === 'Deterministic' ? ' det' : '');
+            badge.textContent = c.tool;
+
+            var copyBtn = document.createElement('button');
+            copyBtn.type = 'button';
+            copyBtn.className = 'copy-btn';
+            copyBtn.setAttribute('data-copy', c.copy);
+            copyBtn.textContent = 'Copy';
+
+            actions.appendChild(badge);
+            actions.appendChild(copyBtn);
+            head.appendChild(syntax);
+            head.appendChild(actions);
+
+            var desc = document.createElement('p');
+            desc.className = 'cmd-desc';
+            desc.textContent = c.desc;
+
+            var nl = document.createElement('div');
+            nl.className = 'cmd-nl';
+            nl.appendChild(document.createTextNode('Example: '));
+            var span = document.createElement('span');
+            span.textContent = c.nl;
+            nl.appendChild(span);
+
+            card.appendChild(head);
+            card.appendChild(desc);
+            card.appendChild(nl);
+            cmdGrid.appendChild(card);
+          });
+        }
+
+        cmdSearch.addEventListener('input', renderCommands);
+        cmdFilters.forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            activeCmdCat = btn.getAttribute('data-cmd-cat') || 'all';
+            cmdFilters.forEach(function (b) {
+              b.classList.toggle('active', b === btn);
+            });
+            renderCommands();
+          });
+        });
+
+        renderCommands();
+      })();
+    </script>
+  </body>
+</html>

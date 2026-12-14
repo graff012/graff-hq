@@ -5,6 +5,7 @@ import { AuthModule } from './auth/auth.js';
 import { CommonModule } from './common/common.module.js';
 import { TelegramModule } from './telegram/telegram.module.js';
 import { HealthController } from './health.js';
+import { SiteController } from './site.js';
 import { ProductivityModule } from './productivity.module.js';
 import { OpsModule } from './ops/ops.module.js';
 import { KnowledgeModule } from './knowledge/knowledge.module.js';
@@ -20,6 +21,6 @@ import { KnowledgeModule } from './knowledge/knowledge.module.js';
     KnowledgeModule,
     TelegramModule,
   ],
-  controllers: [HealthController],
+  controllers: [HealthController, SiteController],
 })
 export class AppModule {}
