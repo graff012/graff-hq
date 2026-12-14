@@ -24,9 +24,13 @@ describe('SiteController', () => {
       '/hhalerts',
       '/plan',
       '/briefing',
-      '23 Typed Zod Tools',
+      '/snoozereminder',
+      'createTask',
+      'askKnowledge',
+      '23 Zod Tools',
       '11 Migrations',
-      'Postgres Migrations',
+      'Asia/Tashkent',
+      'PostgreSQL',
     ]) {
       expect(html).toContain(term);
     }

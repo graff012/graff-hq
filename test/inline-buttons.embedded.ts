@@ -258,7 +258,8 @@ describe('Telegram inline buttons (embedded PostgreSQL)', () => {
     const owner = await embedded.db.user.create({
       data: { telegramId: ownerTelegramId, timezone: 'Asia/Tashkent' },
     });
-    const dueAt = new Date('2026-12-14T10:00:00Z');
+    const receivedAt = new Date();
+    const dueAt = new Date(receivedAt.getTime() + 3600 * 1000);
     const reminder = await embedded.db.$transaction((tx) =>
       harness.reminders.create(
         tx,
@@ -266,7 +267,7 @@ describe('Telegram inline buttons (embedded PostgreSQL)', () => {
           ownerId: owner.id,
           requestId: 'rem-1',
           sourceKey: 'rem-1',
-          receivedAt: new Date('2026-12-14T09:00:00Z'),
+          receivedAt,
           timezone: 'Asia/Tashkent',
         },
         { dueExpression: 'in 1 hour', message: 'Standup' },
@@ -279,7 +280,7 @@ describe('Telegram inline buttons (embedded PostgreSQL)', () => {
     });
     const materialized = await harness.reminders.materialize(
       reminder.id,
-      new Date('2026-12-14T10:00:05Z'),
+      new Date(dueAt.getTime() + 5000),
     );
     expect(materialized).toBe(true);
 
