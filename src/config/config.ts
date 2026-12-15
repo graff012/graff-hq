@@ -12,6 +12,67 @@ const timezone = z.string().refine((value) => {
 }, 'must be a valid IANA timezone such as Asia/Tashkent');
 const optionalSecret = z.string().default('');
 export const MAX_LIST_ENTRIES = 10;
+const CHANNEL_USERNAME_RE = /^[a-z][a-z0-9_]{3,31}$/;
+
+function noTraversalOrControl(path: string): boolean {
+  return (
+    ![...path].some((char) => {
+      const code = char.codePointAt(0)!;
+      return code < 32 || code === 127;
+    }) && !path.split(/[\\/]/).includes('..')
+  );
+}
+
+const mtprotoChannels = z
+  .string()
+  .default('[]')
+  .transform((raw, ctx): string[] => {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'is not valid JSON; expected a list like \'["channel_name"]\'',
+      });
+      return z.NEVER;
+    }
+    if (!Array.isArray(parsed)) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'must be a JSON array of strings',
+      });
+      return z.NEVER;
+    }
+    if (parsed.length > MAX_LIST_ENTRIES) {
+      ctx.addIssue({
+        code: 'custom',
+        message: `has ${parsed.length} entries; at most ${MAX_LIST_ENTRIES} are allowed`,
+      });
+      return z.NEVER;
+    }
+    const normalized: string[] = [];
+    for (let index = 0; index < parsed.length; index++) {
+      const entry = parsed[index];
+      if (typeof entry !== 'string') {
+        ctx.addIssue({
+          code: 'custom',
+          message: `entry ${index + 1} must be a public channel username string`,
+        });
+        return z.NEVER;
+      }
+      const clean = entry.trim().replace(/^@+/, '').toLowerCase();
+      if (!CHANNEL_USERNAME_RE.test(clean)) {
+        ctx.addIssue({
+          code: 'custom',
+          message: `entry ${index + 1} must be a valid public channel username (4-32 letters, digits, underscores, starting with a letter)`,
+        });
+        return z.NEVER;
+      }
+      if (!normalized.includes(clean)) normalized.push(clean);
+    }
+    return normalized;
+  });
 const jsonStrings = z
   .string()
   .default('[]')
@@ -357,15 +418,48 @@ const schema = z
       .max(500)
       .default('')
       .refine(
-        (path) =>
-          !path ||
-          (![...path].some((char) => {
-            const code = char.codePointAt(0)!;
-            return code < 32 || code === 127;
-          }) &&
-            !path.split(/[\\/]/).includes('..')),
+        (path) => !path || noTraversalOrControl(path),
         'must not contain control characters or .. path segments',
       ),
+    MTPROTO_ENABLED: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
+    MTPROTO_API_ID: z.coerce.number().int().min(0).max(2147483647).default(0),
+    MTPROTO_API_HASH: optionalSecret,
+    MTPROTO_SESSION_KEY: z
+      .string()
+      .regex(/^(?:[a-f0-9]{64})?$/i, 'must be a 64-character hex key or empty')
+      .default(''),
+    MTPROTO_SESSION_PATH: z
+      .string()
+      .trim()
+      .min(1)
+      .max(500)
+      .default('data/credentials/mtproto.json')
+      .refine(
+        noTraversalOrControl,
+        'must not contain control characters or .. path segments',
+      ),
+    MTPROTO_CHANNELS: mtprotoChannels,
+    MTPROTO_SYNC_INTERVAL_MS: z.coerce
+      .number()
+      .int()
+      .min(60000)
+      .max(86400000)
+      .default(900000),
+    MTPROTO_MAX_POSTS_PER_CHANNEL: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(50)
+      .default(20),
+    MTPROTO_REQUEST_TIMEOUT_MS: z.coerce
+      .number()
+      .int()
+      .min(2000)
+      .max(60000)
+      .default(15000),
   })
   .superRefine((value, ctx) => {
     if (
@@ -396,6 +490,37 @@ const schema = z
         path: ['TELEGRAM_ALLOWED_USER_IDS'],
         message: 'must be comma-separated positive integer Telegram user IDs',
       });
+    }
+    if (value.MTPROTO_ENABLED) {
+      if (value.MTPROTO_API_ID <= 0) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['MTPROTO_API_ID'],
+          message: 'must be greater than 0 when MTPROTO_ENABLED is true',
+        });
+      }
+      if (!value.MTPROTO_API_HASH) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['MTPROTO_API_HASH'],
+          message: 'is required when MTPROTO_ENABLED is true',
+        });
+      }
+      if (!value.MTPROTO_SESSION_KEY) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['MTPROTO_SESSION_KEY'],
+          message: 'is required when MTPROTO_ENABLED is true',
+        });
+      }
+      if (value.MTPROTO_CHANNELS.length === 0) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['MTPROTO_CHANNELS'],
+          message:
+            'must contain at least one channel when MTPROTO_ENABLED is true',
+        });
+      }
     }
   });
 

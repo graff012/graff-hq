@@ -80,6 +80,8 @@ export class WorkService {
       ...this.config.odooInstances.map((instance) => instance.apiKey),
       this.config.values.GOOGLE_CLIENT_SECRET,
       this.config.values.GOOGLE_TOKEN_KEY,
+      this.config.values.MTPROTO_API_HASH,
+      this.config.values.MTPROTO_SESSION_KEY,
     ])
       if (secret.length >= 8) safe = safe.split(secret).join('[redacted]');
     return safe;

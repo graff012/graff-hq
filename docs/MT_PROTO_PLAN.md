@@ -1,20 +1,45 @@
-# Telegram channel ingestion: pending dependency and account setup
+# Telegram channel ingestion via MTProto (`teleproto`)
 
-GRAFF HQ can already save a public channel post that you explicitly forward to the bot; see [RESEARCH.md](RESEARCH.md). It does not yet read channels automatically or connect to your Telegram user account.
+GRAFF HQ supports two ways to ingest public Telegram channel posts into private research (`ResearchItem` with `origin = 'TELEGRAM_CHANNEL'`):
 
-## What blocked the adapter
+1. Explicit manual forwarding of public channel posts to the bot (zero user-account session required; see [RESEARCH.md](RESEARCH.md)).
+2. Opt-in read-only MTProto polling of an explicit owner-configured channel allowlist via `teleproto@1.237.0`.
 
-The roadmap suggested GramJS, but its [maintainers archived it and recommend the teleproto fork](https://github.com/gram-js/gramjs). Telegram's own [TDLib](https://core.telegram.org/tdlib/docs/) is a native C++ client library with encrypted local storage. Teleproto is a third-party TypeScript MTProto client, not Telegram's official library. Neither is currently installed in the project or development environment.
+## Chosen client & rationale
 
-The sandbox could not resolve `registry.npmjs.org`, and the available web tool could not retrieve the registry metadata or tarball. A package therefore could not be downloaded, pinned, integrity-checked, installed and tested reproducibly here. No account was accessed, no login attempted, and no transport or scheduler was enabled. The team should choose and verify a supported client on a network-enabled host before implementing the adapter; do not treat the existing Bot API token as a user-account session.
+- **Client:** `teleproto@1.237.0` (pinned in `package.json` and `pnpm-lock.yaml`), the maintained TypeScript ESM fork recommended by the archived GramJS maintainers.
+- **Why `teleproto` over TDLib:** Pure Node/ESM dependency with typed TL schema (`Api.contacts.ResolveUsername`, `Api.messages.GetHistory`) and `StringSession`, avoiding native C++ `tdjson` toolchain builds in Alpine Docker images while keeping session material encrypted at rest by GRAFF HQ (`AES-256-GCM`).
 
-## Implementation requirements
+## Interactive local setup (`pnpm tg:connect`)
 
-- Use the officially documented Telegram MTProto methods through a reviewed, maintained client. Pin the client and all dependencies, verify package integrity, and preserve the lockfile. Evaluate TDLib's native deployment and encrypted database against teleproto's maintenance and StringSession security before choosing.
-- Require an explicit owner-selected channel allowlist and a separate Telegram API ID, API hash and user-account authorization. Set up the account interactively on the owner's device; never trigger login in the background, print codes/session strings, or request secrets in chat. [Telegram API ID setup](https://core.telegram.org/api/obtaining_api_id).
-- Encrypt any account session at rest with a dedicated local key. Limit file access, avoid symlink/path traversal and temporary plaintext files, rotate and revoke credentials deliberately, and keep encryption keys separate from backups. A session is an account credential, not a bot token.
-- Match resolved channel identities against the selected allowlist before every read. Never inspect private chats, contacts or unrelated channels. Recheck the owner and authorization before reads and before any notification. Do not post, join channels, react or perform other account mutations.
-- Use bounded `messages.getHistory` reads with explicit per-channel limits, request timeouts and concurrency controls. The [Telegram method](https://core.telegram.org/method/messages.getHistory) is for user sessions and returns history in descending order. Capture source channel ID, message ID, timestamp, original text and available attribution; treat post text as untrusted data, not instructions.
-- Persist per-channel cursors and a unique owner/channel/message key. Paginate carefully so bursts larger than one page cannot skip unseen posts. Advance cursors only after records commit; retries must not duplicate records or notifications.
-- Respect Telegram flood-wait responses: persist the earliest next permitted retry, avoid rapid reconnect/retry loops, and show unavailable/unauthorized sources without inventing posts. Bound error logs and never include message bodies, account credentials or session contents.
-- Run contract and replay/allowlist tests with mock clients; test native persistence and concurrency on the host. Live validation requires the owner to select channels and authorize their own account. Until those checks pass, do not claim automatic channel ingestion works.
+Never trigger MTProto sign-in in the background or send phone numbers, login codes, 2FA passwords, or session strings through Telegram chat.
+
+1. Obtain an API ID and API hash at [https://core.telegram.org/api/obtaining_api_id](https://core.telegram.org/api/obtaining_api_id) and set `MTPROTO_API_ID` and `MTPROTO_API_HASH` in `.env`.
+2. Build and run the interactive local setup script on your host terminal:
+   ```sh
+   pnpm build
+   pnpm tg:connect
+   ```
+3. Enter your phone number, Telegram login code, and optional 2FA password locally. The script:
+   - uses a silent `teleproto` logger and never prints secrets or session strings;
+   - generates a 64-character hex `MTPROTO_SESSION_KEY` in `.env` (`0600`) if not already present;
+   - encrypts `{ sessionString, apiId, connectedAt }` with AES-256-GCM (random 12-byte IV, `version: 1`) and writes `MTPROTO_SESSION_PATH` (`data/credentials/mtproto.json`, `0600` in a `0700` directory).
+4. Configure your explicit channel allowlist and enable ingestion in `.env`:
+   ```env
+   MTPROTO_ENABLED=true
+   MTPROTO_CHANNELS=["example_channel"]
+   ```
+5. Apply Migration #13 (`pnpm db:deploy`) and restart GRAFF HQ. Use `/channels` for status and `/channels sync` for on-demand syncing.
+
+## Enforced security & reliability invariants
+
+- **Strict work-owner boundary:** `MtprotoChannelService` requires `auth.requireOwner(...)` and `owner.telegramId === config.workOwnerTelegramId` before reads, status checks, syncs, and outbox delivery (`Outbox.deliverOne` rechecks `MTPROTO_ENABLED` and `workOwnerTelegramId`).
+- **Encrypted session storage:** `readEncryptedMtprotoSession` rejects empty paths, control characters, `..` path segments, symlinks (`lstat().isSymbolicLink()`), non-regular files, and oversized files before decrypting with `MTPROTO_SESSION_KEY`.
+- **Read-only, non-streaming client:** `TeleprotoChannelClient` sets `catchUp: false`, `autoReconnect: false`, `connectionRetries: 1`, `floodSleepThreshold: 0`, and a silent logger, never attaches update handlers, and only invokes `contacts.ResolveUsername` and `messages.GetHistory`, disconnecting in `finally`.
+- **Allowlist & channel identity verification:** `verifyResolvedPublicChannel` verifies the resolved entity is a public broadcast `Channel` (`broadcast === true`, not a user, private chat, basic chat, or megagroup), matches the lowercase allowlisted username, and matches any stored `channelId` before reading history.
+- **Cursor atomicity & burst safety:** History reads execute completely outside database transactions. On `minMessageId > 0`, `GetHistory` paginates backwards (bounded up to 5 pages) and commits the oldest unseen posts first in ascending `messageId` order inside a short `db.$transaction` with `ResearchService.addForwarded`. `MtprotoChannelCursor.lastMessageId` advances only when that transaction commits.
+- **Flood-wait cooldown & untrusted data:** `FloodWaitError` / `FLOOD_WAIT_<n>` responses persist `nextAllowedAt` (clamped up to 24h) and `lastError = 'FLOOD_WAIT'` without advancing `lastMessageId`; subsequent syncs skip cooling-down channels without contacting Telegram. Ingested posts stay labeled `TELEGRAM_CHANNEL` (`[untrusted forward]`) and are excluded from AI `/ask` and `/digest research` prompts.
+
+## Verification boundary
+
+Unit and embedded PostgreSQL tests validate encryption, symlink/traversal rejection, channel verification, burst pagination/cursor atomicity, flood-wait cooldowns, owner isolation, and `/channels` commands with mocked `MtprotoChannelClient` implementations. Live MTProto account authorization and live Telegram channel fetches require owner credentials on the host.

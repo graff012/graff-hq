@@ -26,10 +26,12 @@ describe('SiteController', () => {
       '/briefing',
       '/snoozereminder',
       '/ytaudio',
+      '/channels',
+      'MTProto Channels',
       'createTask',
       'askKnowledge',
       '23 Zod Tools',
-      '12 Migrations',
+      '13 Migrations',
       'Asia/Tashkent',
       'PostgreSQL',
     ]) {

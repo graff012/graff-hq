@@ -584,7 +584,7 @@
         <div class="facts">
           <span>Runtime: Node 24 · NestJS 11 · Postgres 17 · Redis 7.4</span>
           <span class="fact-sep" aria-hidden="true">|</span>
-          <span>Scope: 23 Zod Tools · 12 Migrations · TZ Asia/Tashkent</span>
+          <span>Scope: 23 Zod Tools · 13 Migrations · TZ Asia/Tashkent</span>
           <span class="fact-sep" aria-hidden="true">|</span>
           <button
             type="button"
@@ -781,7 +781,7 @@
               <td class="int-name">PostgreSQL 17 + Redis / BullMQ</td>
               <td class="int-mode">Core</td>
               <td class="int-desc">
-                System of record (12 migrations), durable outbox, and ID-only
+                System of record (13 migrations), durable outbox, and ID-only
                 reminder jobs
               </td>
               <td class="int-cfg">
@@ -888,12 +888,25 @@
                 <code>XAI_SEARCH_ENABLED</code>, <code>/xsearch</code>
               </td>
             </tr>
+            <tr data-cat="career">
+              <td class="int-name">MTProto Channels</td>
+              <td class="int-mode">Opt-in read-only</td>
+              <td class="int-desc">
+                Allowlisted public Telegram broadcast channel reader via
+                <code>teleproto</code> with AES-256-GCM encrypted user session
+                and flood-wait backoff
+              </td>
+              <td class="int-cfg">
+                <code>MTPROTO_ENABLED</code>, <code>MTPROTO_CHANNELS</code>,
+                <code>pnpm tg:connect</code>, <code>/channels</code>
+              </td>
+            </tr>
             <tr data-cat="planned">
-              <td class="int-name">MTProto Channels &amp; VPS Kit</td>
+              <td class="int-name">VPS Deploy Kit</td>
               <td class="int-mode">Planned</td>
               <td class="int-desc">
-                Allowlisted public Telegram channel reader (Phase 3/5B) and VPS
-                deploy kit (Phase 6)
+                Production VPS deployment kit and automated encrypted offsite
+                backups (Phase 6)
               </td>
               <td class="int-cfg">Roadmap</td>
             </tr>
@@ -919,7 +932,7 @@
               aria-selected="true"
               data-ref-mode="commands"
             >
-              Telegram Commands (41)
+              Telegram Commands (43)
             </button>
             <button
               type="button"
@@ -1265,6 +1278,32 @@
             <span class="ref-desc"
               >Summarize saved research notes (source pages are not
               fetched).</span
+            >
+          </li>
+          <li class="ref-row">
+            <span class="ref-cmd-cell"
+              ><button type="button" class="ref-copy" data-copy="/channels">
+                <code>/channels</code></button
+              ><span class="copied-hint" aria-live="polite"></span
+            ></span>
+            <span class="ref-desc"
+              >Show MTProto allowlisted public channels, cursors, and
+              cooldowns.</span
+            >
+          </li>
+          <li class="ref-row">
+            <span class="ref-cmd-cell"
+              ><button
+                type="button"
+                class="ref-copy"
+                data-copy="/channels sync"
+              >
+                <code>/channels sync</code></button
+              ><span class="copied-hint" aria-live="polite"></span
+            ></span>
+            <span class="ref-desc"
+              >Sync allowlisted public Telegram channels into private
+              research.</span
             >
           </li>
           <li class="ref-row">

@@ -93,6 +93,22 @@ export class Outbox {
             'Work access was disabled before delivery.',
           );
       }
+      if (this.config && message.operationKey.startsWith('mtproto:')) {
+        if (!this.config.values.MTPROTO_ENABLED)
+          throw new UserError(
+            'FORBIDDEN',
+            'MTProto channel ingestion was disabled before delivery.',
+          );
+        const owner = await this.db.user.findUniqueOrThrow({
+          where: { id: message.ownerId },
+          select: { telegramId: true },
+        });
+        if (owner.telegramId !== this.config.workOwnerTelegramId)
+          throw new UserError(
+            'FORBIDDEN',
+            'Work access was disabled before delivery.',
+          );
+      }
       // Re-check the work owner at delivery time as configuration may have
       // changed since the source snapshot was prepared.
       const request = /^(.*):reply:\d+$/.exec(message.operationKey);
@@ -108,6 +124,7 @@ export class Outbox {
             'getWorkBriefing',
             'connectionStatus',
             'searchX',
+            'mtprotoChannelsSync',
             'scheduledMorningBriefing',
             'scheduledEveningBriefing',
           ].includes(execution.operation)

@@ -68,6 +68,8 @@ export class Orchestrator {
       v.GOOGLE_CLIENT_ID,
       v.GOOGLE_CLIENT_SECRET,
       v.GOOGLE_TOKEN_KEY,
+      v.MTPROTO_API_HASH,
+      v.MTPROTO_SESSION_KEY,
       v.ODOO_API_KEY,
       v.XAI_API_KEY,
       v.DATABASE_URL,

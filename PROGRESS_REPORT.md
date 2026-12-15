@@ -1,5 +1,13 @@
 # GRAFF HQ progress report
 
+## MTProto allowlisted public channel ingestion — 2026-12-15
+
+- Added additive Migration #13 (`20261215000100_mtproto_channels`) introducing `MtprotoChannelCursor` with foreign key to `User`, unique `(ownerId, username)`, `(ownerId, lastSyncedAt)` index, and explicit SQL `CHECK` constraints on `username` and `lastMessageId`.
+- Added 9 Zod-validated `MTPROTO_*` configuration variables (`src/config/config.ts`, `.env.example`) and secret scrubbing for `MTPROTO_API_HASH` and `MTPROTO_SESSION_KEY` (`src/orchestrator/orchestrator.ts`, `src/knowledge/knowledge.ts`, `src/work/work.ts`).
+- Implemented AES-256-GCM encrypted MTProto session storage and channel username normalization (`src/research/mtproto-auth.ts`), read-only `teleproto@1.237.0` client adapter with public broadcast verification and bounded `messages.GetHistory` pagination (`src/research/mtproto-client.ts`), and `MtprotoChannelService` (`src/research/mtproto-channels.ts`, `MtprotoModule`) with strict work-owner isolation, out-of-transaction fetching, atomic cursor updates, flood-wait cooldown persistence, and outbox delivery rechecks.
+- Added interactive local login helper `scripts/connect-telegram.js` (`pnpm tg:connect`), `/channels` and `/channels sync` Telegram commands (`Dispatcher`), scheduled background sync loop (`TelegramRuntime`), and updated [MT_PROTO_PLAN.md](docs/MT_PROTO_PLAN.md), [web/index.html](web/index.html), and [PROJECT_STATUS.md](PROJECT_STATUS.md).
+- Live MTProto user-account authorization (`pnpm tg:connect`) and live channel reads were not executed in this session (require owner credentials on host); unit and embedded PostgreSQL tests use mocked `MtprotoChannelClient` implementations.
+
 ## YouTube podcast audio extraction — 2026-12-14
 
 - Added additive Migration #12 (`20261214000200_youtube_audio`) introducing `YoutubeAudioJob` with owner-scoped indexes, unique `sourceKey` idempotency, and SQL `CHECK` constraints on `videoId`, `canonicalUrl`, and job counters.

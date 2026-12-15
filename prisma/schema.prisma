@@ -59,6 +59,7 @@ model User {
   hhAlertMessages HhAlertMessage[]
   hhAlertVacancies HhAlertVacancy[]
   youtubeAudioJobs YoutubeAudioJob[]
+  mtprotoChannels MtprotoChannelCursor[]
 }
 
 model Task {
@@ -329,4 +330,22 @@ model YoutubeAudioJob {
   @@index([ownerId, createdAt])
   @@index([botId, status, createdAt])
   @@index([status, leaseUntil])
+}
+
+model MtprotoChannelCursor {
+  id            String    @id @default(uuid()) @db.Uuid
+  ownerId       String    @db.Uuid
+  owner         User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  username      String    @db.VarChar(64)
+  channelId     String?   @db.VarChar(40)
+  title         String?   @db.VarChar(200)
+  lastMessageId Int       @default(0)
+  nextAllowedAt DateTime? @db.Timestamptz(3)
+  lastSyncedAt  DateTime? @db.Timestamptz(3)
+  lastError     String?   @db.VarChar(120)
+  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime  @updatedAt @db.Timestamptz(3)
+
+  @@unique([ownerId, username])
+  @@index([ownerId, lastSyncedAt])
 }

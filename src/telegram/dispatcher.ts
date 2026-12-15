@@ -55,9 +55,10 @@ import {
   decodeForwardedChannel,
   FORWARDED_RESEARCH_PREFIX,
 } from '../research/forwarded.js';
+import { MtprotoChannelService } from '../research/mtproto-channels.js';
 
 const HELP =
-  'GRAFF HQ — work, tasks, reminders and notes\n/work [source] — read work sources\n/briefing [source] — AI work briefing\n/connections — connection setup status\n/budget — monthly AI spend and remaining cap\n/search <query> — search tasks, notes, research, and jobs\n/ask <question> — cited AI answer from saved records\n/addtask <title> — save a task\n/plan <task> | <note> — review a task and note before creating them\n/tasks [open|done|all] [page] — list tasks\n/today — tasks due today\n/done <number> — complete a task\n/reopen <number> — reopen a completed task\n/edittask <number> <new title> — rename a task\n/editdue <number> <date|none> — change or clear a task deadline\n/deletetask <number> — confirm deleting a task\n/note <text> — save an idea or note\n/notes [search] — find notes\n/viewnote <number> — read a note\n/editnote <number> <text> — replace a note\n/appendnote <number> <text> — append to a note\n/deletenote <number> — confirm deleting a note\n/confirmdelete <id> — confirm a pending deletion\n/remind tomorrow 09:00 <message> — schedule a reminder\n/remind every day 09:00 <message> — recurring reminder\n/remind every monday 9am <message> — weekly reminder\n/reminders [all] [page] — list reminders\n/cancelreminder <number> — cancel a reminder\n/research add <https-url> [note] — save a source\n/research [search] or /news — list saved sources\n/digest research — review saved research\n/xsearch <topic> — search X when configured (paid)\n/jobs — unavailable: HH closed its public search API; use /hhalerts\n/jobsave <link> [note] — track a vacancy\n/joblist [status] — list tracked jobs\n/jobstatus <number> <status> — update your record\n/career — view and update private job preferences\n/career alerts — unavailable: HH closed its public search API; use /hhalerts\n/hhalerts — recent HH email alerts\n/hhfind <text> — filter stored HH vacancies\nForward @hh_rabota_bot — save its vacancy links\n/hhalerts scan — check HH alert emails now\n/hhalerts status — HH alert setup status\n/draft <role> | <employer> | <requirements> | <experience> — prepare a draft\n/ytaudio <youtube-url> — extract podcast audio as MP3 (or paste a link directly when enabled)\n/ytaudio status — recent YouTube audio jobs\n/cancel — dismiss clarification\nYou can also ask naturally or send a voice message when transcription is configured. Reminders need GRAFF HQ and Redis running.';
+  'GRAFF HQ — work, tasks, reminders and notes\n/work [source] — read work sources\n/briefing [source] — AI work briefing\n/connections — connection setup status\n/budget — monthly AI spend and remaining cap\n/search <query> — search tasks, notes, research, and jobs\n/ask <question> — cited AI answer from saved records\n/addtask <title> — save a task\n/plan <task> | <note> — review a task and note before creating them\n/tasks [open|done|all] [page] — list tasks\n/today — tasks due today\n/done <number> — complete a task\n/reopen <number> — reopen a completed task\n/edittask <number> <new title> — rename a task\n/editdue <number> <date|none> — change or clear a task deadline\n/deletetask <number> — confirm deleting a task\n/note <text> — save an idea or note\n/notes [search] — find notes\n/viewnote <number> — read a note\n/editnote <number> <text> — replace a note\n/appendnote <number> <text> — append to a note\n/deletenote <number> — confirm deleting a note\n/confirmdelete <id> — confirm a pending deletion\n/remind tomorrow 09:00 <message> — schedule a reminder\n/remind every day 09:00 <message> — recurring reminder\n/remind every monday 9am <message> — weekly reminder\n/reminders [all] [page] — list reminders\n/cancelreminder <number> — cancel a reminder\n/research add <https-url> [note] — save a source\n/research [search] or /news — list saved sources\n/digest research — review saved research\n/channels — MTProto allowlisted channel ingestion status\n/channels sync — sync allowlisted public channels now\n/xsearch <topic> — search X when configured (paid)\n/jobs — unavailable: HH closed its public search API; use /hhalerts\n/jobsave <link> [note] — track a vacancy\n/joblist [status] — list tracked jobs\n/jobstatus <number> <status> — update your record\n/career — view and update private job preferences\n/career alerts — unavailable: HH closed its public search API; use /hhalerts\n/hhalerts — recent HH email alerts\n/hhfind <text> — filter stored HH vacancies\nForward @hh_rabota_bot — save its vacancy links\n/hhalerts scan — check HH alert emails now\n/hhalerts status — HH alert setup status\n/draft <role> | <employer> | <requirements> | <experience> — prepare a draft\n/ytaudio <youtube-url> — extract podcast audio as MP3 (or paste a link directly when enabled)\n/ytaudio status — recent YouTube audio jobs\n/cancel — dismiss clarification\nYou can also ask naturally or send a voice message when transcription is configured. Reminders need GRAFF HQ and Redis running.';
 
 function numbered(args: string, command: string): number {
   if (!/^[1-9]\d{0,9}$/.test(args) || Number(args) > 2147483647)
@@ -90,6 +91,7 @@ export class Dispatcher {
     @Optional() private readonly operatorAlerts?: OperatorAlertService,
     @Optional() private readonly knowledge?: KnowledgeService,
     @Optional() private readonly youtubeAudio?: YoutubeAudioService,
+    @Optional() private readonly mtproto?: MtprotoChannelService,
   ) {}
 
   async process(key: string): Promise<void> {
@@ -403,6 +405,40 @@ export class Dispatcher {
           else throw error;
         }
       }
+      const channelsSyncCommand = !voiceError
+        ? /^\/channels(?:@\w+)?\s+sync\s*$/i.test(text)
+        : false;
+      if (channelsSyncCommand) {
+        try {
+          if (!this.mtproto)
+            throw new UserError(
+              'MTPROTO_UNAVAILABLE',
+              'MTProto channel ingestion is unavailable.',
+            );
+          const latestLease = await this.db.telegramUpdate.findUnique({
+            where: { key },
+            select: { leaseToken: true, leaseUntil: true, status: true },
+          });
+          if (
+            !latestLease ||
+            latestLease.status !== 'PROCESSING' ||
+            latestLease.leaseToken !== token ||
+            !latestLease.leaseUntil ||
+            latestLease.leaseUntil <= new Date()
+          )
+            throw new UserError('STALE_LEASE', 'Request is being recovered.');
+          const result = await this.mtproto.syncNow(ctx.ownerId);
+          prepared = {
+            kind: 'work',
+            operation: 'mtprotoChannelsSync',
+            text: result.summary,
+          };
+        } catch (error) {
+          if (error instanceof UserError)
+            prepared = { kind: 'reply', text: error.friendly };
+          else throw error;
+        }
+      }
       // Remote reads and AI synthesis finish before taking the inbox row lock.
       try {
         const request =
@@ -705,6 +741,26 @@ export class Dispatcher {
           return prepared?.kind === 'work' || prepared?.kind === 'reply'
             ? prepared.text
             : 'The work snapshot could not be prepared. Please try again.';
+        case '/channels': {
+          if (!this.mtproto)
+            throw new UserError(
+              'MTPROTO_UNAVAILABLE',
+              'MTProto channel ingestion is unavailable.',
+            );
+          const sub = args.toLowerCase();
+          if (sub === 'sync') {
+            return prepared?.kind === 'work' || prepared?.kind === 'reply'
+              ? prepared.text
+              : 'MTProto channel sync could not be completed. Please try again.';
+          }
+          if (!sub || sub === 'status') {
+            return this.mtproto.status(tx, ctx.ownerId);
+          }
+          throw new UserError(
+            'INVALID_CHANNELS_COMMAND',
+            'Use /channels or /channels sync.',
+          );
+        }
         case '/search':
         case '/ask':
           return prepared?.kind === 'reply'

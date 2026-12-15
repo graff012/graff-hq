@@ -115,7 +115,7 @@ export class ResearchService {
       !parsed.success ||
       !parsed.data.note ||
       !safeText(parsed.data.note) ||
-      !/^https:\/\/t\.me\/[a-z0-9_]{5,32}\/[1-9]\d{0,15}$/.test(input.url) ||
+      !/^https:\/\/t\.me\/[a-z0-9_]{4,32}\/[1-9]\d{0,15}$/.test(input.url) ||
       !Number.isSafeInteger(input.publishedAt) ||
       input.publishedAt < 1 ||
       input.publishedAt > 253402300799

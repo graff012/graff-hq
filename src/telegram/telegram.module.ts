@@ -20,6 +20,7 @@ import { CompoundPlanService } from '../productivity/compound-plan.js';
 import { OpsModule } from '../ops/ops.module.js';
 import { KnowledgeModule } from '../knowledge/knowledge.module.js';
 import { MediaModule } from '../media/media.module.js';
+import { MtprotoModule } from '../research/mtproto.module.js';
 
 @Module({
   imports: [
@@ -32,6 +33,7 @@ import { MediaModule } from '../media/media.module.js';
     OpsModule,
     KnowledgeModule,
     MediaModule,
+    MtprotoModule,
   ],
   providers: [
     Inbox,

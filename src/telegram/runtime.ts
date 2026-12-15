@@ -19,6 +19,7 @@ import { telegramStartupRead } from './startup.js';
 import { BriefingScheduler } from '../work/briefing-scheduler.js';
 import { OperatorAlertService } from '../ops/operator-alerts.js';
 import { YoutubeAudioService } from '../media/youtube-audio.js';
+import { MtprotoChannelService } from '../research/mtproto-channels.js';
 
 @Injectable()
 export class TelegramRuntime
@@ -50,6 +51,7 @@ export class TelegramRuntime
     private readonly briefings: BriefingScheduler,
     @Optional() private readonly operatorAlerts?: OperatorAlertService,
     @Optional() private readonly youtubeAudio?: YoutubeAudioService,
+    @Optional() private readonly mtproto?: MtprotoChannelService,
   ) {}
 
   get readiness(): { enabled: boolean; ready: boolean } {
@@ -117,6 +119,7 @@ export class TelegramRuntime
         this.guard('briefings', () => this.scheduledBriefings()),
         this.guard('operator_alerts', () => this.scheduledOperatorAlerts()),
         this.guard('youtube_audio', () => this.processYoutubeAudio()),
+        this.guard('mtproto_channels', () => this.scheduledMtprotoChannels()),
       ];
       this.logger.log('telegram_polling_started', { botId: this.botId });
     } catch (error) {
@@ -210,6 +213,16 @@ export class TelegramRuntime
       await this.operatorAlerts.checkAndQueue(this.botId, () => this.active);
     }
     await this.pause(900000);
+  }
+  private async scheduledMtprotoChannels(): Promise<void> {
+    if (this.mtproto) {
+      await this.mtproto.runScheduled(
+        this.botId,
+        () => this.active,
+        this.stop.signal,
+      );
+    }
+    await this.pause(60000);
   }
   private async processYoutubeAudio(): Promise<void> {
     if (!this.youtubeAudio) {
