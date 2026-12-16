@@ -473,8 +473,20 @@ function truncatePlain(value: string, max: number): string {
 
 function stripDecorationsKeepDelimiters(text: string): string {
   return text
+    .normalize('NFKC')
     .replace(/\r\n?/g, '\n')
-    .replace(/\p{Extended_Pictographic}|[\uFE0E\uFE0F\u200D]/gu, ' ')
+    .replace(
+      /\p{Extended_Pictographic}|\p{Emoji_Modifier}|[\uFE0E\uFE0F\u200D]/gu,
+      ' ',
+    )
+    .replace(
+      /((?:Manzil|Hudud|Location|Локация|Kompaniya|Company|Компания|Idora|Lavozim|Position|Должность)\s*[:—-]\s*)#([\p{L}\p{N}_-]+)/giu,
+      '$1$2',
+    )
+    .replace(
+      /#([\p{L}\p{N}_-]+)(?=\s+(?:Developer|Engineer|Dasturchi|Разработчик|Программист|Muhandis|Architect|DevOps|QA)\b)/giu,
+      '$1',
+    )
     .replace(/#[\p{L}\p{N}_-]+/gu, ' ')
     .replace(/[●▪▫▸▹◆◇★☆✓✔✦✧━─│┌┐└┘├┤┬┴┼]/gu, ' ')
     .split('\n')
@@ -507,8 +519,15 @@ function normalizeSalary(rawSalary: string): string | null {
 
 function normalizeLocation(rawLocation: string): string | null {
   const normalized = rawLocation
-    .replace(/toshkent|ташкент/giu, 'Tashkent')
-    .replace(/o['’`]?zbekiston|узбекистан/giu, 'Uzbekistan')
+    .replace(/ташкентская\s+область|toshkent\s+viloyati/giu, 'Tashkent Region')
+    .replace(
+      /(?<![\p{L}\p{N}])(?:toshkent|ташкент)(?![\p{L}\p{N}])/giu,
+      'Tashkent',
+    )
+    .replace(
+      /(?<![\p{L}\p{N}])(?:o['’`]?zbekiston|узбекистан)(?![\p{L}\p{N}])/giu,
+      'Uzbekistan',
+    )
     .replace(/masofaviy|удаленн?о|удалённо|удаленка/giu, 'Remote');
   const clean = truncatePlain(normalized, 40);
   return clean || null;
@@ -603,7 +622,7 @@ export function extractJobSummary(text: string): ExtractedJobFields {
     .map((segment) =>
       segment
         .replace(
-          /^(?:vakansiya|вакансия|ishga\s+taklif|ish\s+o['’`]?rni|job\s+opening|position|lavozim|должность)\s*[:—-]?\s*/iu,
+          /^(?:vakansiya|вакансия|ishga\s+taklif|ish\s+o['’`]?rni|xodim\s+kerak|job\s+opening|position|lavozim|должность)\s*[:—-]?\s*/iu,
           '',
         )
         .replace(
@@ -614,7 +633,36 @@ export function extractJobSummary(text: string): ExtractedJobFields {
     )
     .filter(Boolean);
 
-  const role = truncatePlain(segments[0] ?? '', 85) || 'Software Engineer';
+  const GENERIC_ROLE_RE =
+    /^(?:xodim|developer|engineer|dasturchi|разработчик|программист|vacancy|вакансия|vakansiya)$/iu;
+  let roleCandidate = segments.find((seg) => !GENERIC_ROLE_RE.test(seg)) ?? '';
+  if (!roleCandidate) {
+    const hiringMatch =
+      /(?:is\s+hiring|looking\s+for|hiring|ищем|требуется)\s+(?:an?\s+)?([^\n,.!?;]+?)(?:\s+(?:in|at|for|to|в|на)\s+|[\n,.!?;]|$)/iu.exec(
+        cleaned,
+      );
+    if (hiringMatch && !GENERIC_ROLE_RE.test(hiringMatch[1]!.trim())) {
+      roleCandidate = hiringMatch[1]!.trim();
+    }
+  }
+  if (!roleCandidate) {
+    const techMatch =
+      /(?:Texnologiya|Stack|Стек|Skills)\s*[:—-]\s*([^\n|•]+)/iu.exec(cleaned);
+    if (techMatch) {
+      const topTech = techMatch[1]!
+        .split(/[,/;]+/)
+        .map((t) => truncatePlain(t, 24))
+        .filter(Boolean)
+        .slice(0, 3)
+        .join(' / ');
+      if (topTech) {
+        roleCandidate = `${topTech} Developer`;
+      }
+    }
+  }
+  const role =
+    truncatePlain(roleCandidate || segments[0] || '', 85) ||
+    'Software Engineer';
 
   const summaryParts = [company, experience, salary, location].filter(
     (part): part is string => Boolean(part),

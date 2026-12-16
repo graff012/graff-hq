@@ -59,6 +59,7 @@ describe('SiteController', () => {
     expect(html).toContain('DAILY READING · TECH &amp; LIFE');
     expect(html).toContain('job-link');
     expect(html).toContain('summaryLine');
+    expect(html).toContain('jtab-all');
     expect(html).not.toContain('innerHTML');
   });
 

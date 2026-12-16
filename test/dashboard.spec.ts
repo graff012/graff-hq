@@ -181,6 +181,46 @@ Location: Remote`;
       location: null,
       summaryLine: 'Details in post',
     });
+
+    // Real-world edge cases: skin-tone modifiers, hashtag role prefix, Xodim kerak template, and Tashkent Region
+    expect(
+      extractJobSummary(
+        '👨🏻 1C dasturchi Middle\n🏢 Kompaniya: AION\n📍 Manzil: Ташкентская область',
+      ),
+    ).toEqual({
+      role: '1C dasturchi Middle',
+      company: 'AION',
+      experience: null,
+      salary: null,
+      location: 'Tashkent Region',
+      summaryLine: 'AION · Tashkent Region',
+    });
+
+    expect(
+      extractJobSummary(
+        '#vacancy #Andersen #Android Developer #Uzbekistan\nLocation: #Uzbekistan\nSalary: 1100-2000$ gross',
+      ),
+    ).toEqual({
+      role: 'Android Developer',
+      company: null,
+      experience: null,
+      salary: '1100-2000$ gross',
+      location: 'Uzbekistan',
+      summaryLine: '1100-2000$ gross · Uzbekistan',
+    });
+
+    expect(
+      extractJobSummary(
+        'Xodim kerak:\n🏢 Idora: Sensorika\n📚 Texnologiya: Ai, Python, Django, Html\n🌐 Hudud: Navoiy',
+      ),
+    ).toEqual({
+      role: 'Ai / Python / Django Developer',
+      company: 'Sensorika',
+      experience: null,
+      salary: null,
+      location: 'Navoiy',
+      summaryLine: 'Sensorika · Navoiy',
+    });
   });
 });
 

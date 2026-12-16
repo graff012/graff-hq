@@ -1065,6 +1065,16 @@
                 class="sub-tab is-active"
                 role="tab"
                 aria-selected="true"
+                data-jtab="all"
+                id="jtab-all"
+              >
+                [All (0)]
+              </button>
+              <button
+                type="button"
+                class="sub-tab"
+                role="tab"
+                aria-selected="false"
                 data-jtab="hh"
                 id="jtab-hh"
               >
@@ -1195,7 +1205,7 @@
         const tokenSuffix = token ? `?token=${encodeURIComponent(token)}` : '';
 
         let latestData = null;
-        let activeJobTab = 'hh';
+        let activeJobTab = 'all';
         let activeTab = 'all';
 
         function el(tag, className, text) {
@@ -1671,9 +1681,12 @@
           const hhJobs = jobs.hhJobs || [];
           const tgJobs = jobs.telegramJobs || [];
           const trackedJobs = jobs.trackedJobs || [];
+          const totalJobs = hhJobs.length + tgJobs.length;
 
           document.getElementById('jobs-meta').textContent =
-            `${hhJobs.length} HH · ${tgJobs.length} TG · sorted`;
+            `${totalJobs} total · ${hhJobs.length} HH · ${tgJobs.length} TG · sorted`;
+          document.getElementById('jtab-all').textContent =
+            `[All (${totalJobs})]`;
           document.getElementById('jtab-hh').textContent =
             `[HH.uz Email (${hhJobs.length})]`;
           document.getElementById('jtab-tg').textContent =
@@ -1684,8 +1697,9 @@
           const noteEl = document.getElementById('jobs-note');
           if (
             jobs.note &&
-            (jobs.status !== 'ready' ||
-              (activeJobTab === 'hh' && !hhJobs.length))
+            (activeJobTab === 'hh'
+              ? !hhJobs.length || jobs.status !== 'ready'
+              : activeJobTab === 'all' && !totalJobs)
           ) {
             noteEl.replaceChildren(el('div', 'sync-note', jobs.note));
           } else {
@@ -1721,33 +1735,94 @@
             return row;
           }
 
-          if (activeJobTab === 'hh') {
+          function cleanFallbackTitle(j) {
+            if (j.role && String(j.role).trim()) return String(j.role).trim();
+            if (j.title && String(j.title).trim())
+              return String(j.title).trim();
+            if (j.excerpt && String(j.excerpt).trim()) {
+              const first = String(j.excerpt).split('\n')[0].trim();
+              return first.length > 85
+                ? `${first.slice(0, 84).trim()}…`
+                : first;
+            }
+            return 'Software Engineer';
+          }
+
+          function formatJobMeta(sourceLabel, summaryLine, timestampStr) {
+            const detail =
+              summaryLine && summaryLine !== 'Details in post'
+                ? summaryLine
+                : '';
+            return [sourceLabel, detail, timestampStr]
+              .filter(Boolean)
+              .join(' · ');
+          }
+
+          function renderHhRow(j) {
+            return makeJobRow(
+              j.url,
+              cleanFallbackTitle(j),
+              formatJobMeta(
+                'HH.uz',
+                j.summaryLine,
+                fmtDateShort(j.foundAt, data.timezone),
+              ),
+              `${j.score}%`,
+              'badge badge-score',
+            );
+          }
+
+          function renderTgRow(j) {
+            return makeJobRow(
+              j.url,
+              cleanFallbackTitle(j),
+              formatJobMeta(
+                `@${j.channel}`,
+                j.summaryLine,
+                fmtDateTime(j.publishedAt, data.timezone),
+              ),
+              `${j.score}%`,
+              'badge badge-score',
+            );
+          }
+
+          if (activeJobTab === 'all') {
+            const combined = [
+              ...hhJobs.map((j) => ({
+                kind: 'hh',
+                score: Number(j.score || 0),
+                ts: Date.parse(j.foundAt) || 0,
+                job: j,
+              })),
+              ...tgJobs.map((j) => ({
+                kind: 'tg',
+                score: Number(j.score || 0),
+                ts: Date.parse(j.publishedAt) || 0,
+                job: j,
+              })),
+            ].sort((a, b) => b.score - a.score || b.ts - a.ts);
+
+            if (!combined.length) {
+              frag.appendChild(
+                el('p', 'muted-line', 'No Software Engineer jobs found yet.'),
+              );
+            } else {
+              for (const entry of combined) {
+                frag.appendChild(
+                  entry.kind === 'hh'
+                    ? renderHhRow(entry.job)
+                    : renderTgRow(entry.job),
+                );
+              }
+            }
+          } else if (activeJobTab === 'hh') {
             if (!hhJobs.length) {
               frag.appendChild(
                 el('p', 'muted-line', 'No HH email vacancies yet.'),
               );
             } else {
               for (const j of hhJobs) {
-                const summary =
-                  j.summaryLine && j.summaryLine !== 'Details in post'
-                    ? j.summaryLine
-                    : '';
-                const metaText = [
-                  summary,
-                  'hh.uz',
-                  fmtDateShort(j.foundAt, data.timezone),
-                ]
-                  .filter(Boolean)
-                  .join(' · ');
-                frag.appendChild(
-                  makeJobRow(
-                    j.url,
-                    j.role || j.title,
-                    metaText,
-                    `${j.score}%`,
-                    'badge badge-score',
-                  ),
-                );
+                frag.appendChild(renderHhRow(j));
               }
             }
           } else if (activeJobTab === 'tg') {
@@ -1757,22 +1832,7 @@
               );
             } else {
               for (const j of tgJobs) {
-                const metaText = [
-                  j.summaryLine || 'Details in post',
-                  `@${j.channel}`,
-                  fmtDateTime(j.publishedAt, data.timezone),
-                ]
-                  .filter(Boolean)
-                  .join(' · ');
-                frag.appendChild(
-                  makeJobRow(
-                    j.url,
-                    j.role || j.title || `@${j.channel}`,
-                    metaText,
-                    `${j.score}%`,
-                    'badge badge-score',
-                  ),
-                );
+                frag.appendChild(renderTgRow(j));
               }
             }
           } else {
@@ -2081,7 +2141,7 @@
 
         document.querySelectorAll('.sub-tab').forEach((btn) => {
           btn.addEventListener('click', () => {
-            activeJobTab = btn.getAttribute('data-jtab') || 'hh';
+            activeJobTab = btn.getAttribute('data-jtab') || 'all';
             document.querySelectorAll('.sub-tab').forEach((x) => {
               const active = x === btn;
               x.classList.toggle('is-active', active);

@@ -377,7 +377,11 @@ export class DashboardService {
   private cleanAiField(value: string | null, max: number): string | null {
     if (!value) return null;
     const noEmoji = value
-      .replace(/\p{Extended_Pictographic}|[\uFE0E\uFE0F\u200D]/gu, ' ')
+      .normalize('NFKC')
+      .replace(
+        /\p{Extended_Pictographic}|\p{Emoji_Modifier}|[\uFE0E\uFE0F\u200D]/gu,
+        ' ',
+      )
       .trim();
     const clean = this.scrubText(noEmoji, max);
     return clean || null;
@@ -925,10 +929,27 @@ export class DashboardService {
       this.liveOverlay(owner.id, timezone, now),
     ]);
 
-    const hourly: DashboardHourlyPayload =
+    let hourly: DashboardHourlyPayload =
       latestHourly && isNonEmptyObject(latestHourly.payload)
         ? (latestHourly.payload as unknown as DashboardHourlyPayload)
         : await this.buildDbFallbackHourly(owner.id, now);
+
+    // Upgrade legacy cached snapshots (before clean SWE extraction) on read so
+    // the UI always receives structured role/summaryLine fields and zero job-seeker posts.
+    const needsJobUpgrade =
+      (hourly.jobs?.telegramJobs ?? []).some(
+        (j) =>
+          typeof j.role !== 'string' ||
+          !j.role.trim() ||
+          isJobSeekerPost(j.excerpt || j.role),
+      ) ||
+      (hourly.jobs?.hhJobs ?? []).some(
+        (j) => typeof j.role !== 'string' || !j.role.trim(),
+      );
+    if (needsJobUpgrade) {
+      const fallback = await this.buildDbFallbackHourly(owner.id, now);
+      hourly = { ...hourly, jobs: fallback.jobs };
+    }
 
     let dailyArticles: DashboardDailyArticlesPayload;
     if (dailyRow && isNonEmptyObject(dailyRow.payload)) {
