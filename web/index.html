@@ -889,16 +889,19 @@
               </td>
             </tr>
             <tr data-cat="career">
-              <td class="int-name">MTProto Channels</td>
-              <td class="int-mode">Opt-in read-only</td>
+              <td class="int-name">MTProto Channels &amp; DMs</td>
+              <td class="int-mode">Opt-in client</td>
               <td class="int-desc">
-                Allowlisted public Telegram broadcast channel reader via
+                Allowlisted public channels/groups, read-only DMs (never marks
+                read), and human-confirmed 1-on-1 sending via
                 <code>teleproto</code> with AES-256-GCM encrypted user session
                 and flood-wait backoff
               </td>
               <td class="int-cfg">
-                <code>MTPROTO_ENABLED</code>, <code>MTPROTO_CHANNELS</code>,
-                <code>pnpm tg:connect</code>, <code>/channels</code>
+                <code>MTPROTO_ENABLED</code>, <code>MTPROTO_ALLOW_GROUPS</code>,
+                <code>MTPROTO_DM_READ_ENABLED</code>,
+                <code>MTPROTO_DM_SEND_ENABLED</code>, <code>/channels</code>,
+                <code>/tg</code>, <code>/tgsend</code>
               </td>
             </tr>
             <tr data-cat="planned">
@@ -932,7 +935,7 @@
               aria-selected="true"
               data-ref-mode="commands"
             >
-              Telegram Commands (43)
+              Telegram Commands (47)
             </button>
             <button
               type="button"
@@ -1302,8 +1305,51 @@
               ><span class="copied-hint" aria-live="polite"></span
             ></span>
             <span class="ref-desc"
-              >Sync allowlisted public Telegram channels into private
+              >Sync allowlisted public Telegram channels or groups into private
               research.</span
+            >
+          </li>
+          <li class="ref-row">
+            <span class="ref-cmd-cell"
+              ><button type="button" class="ref-copy" data-copy="/tg unread">
+                <code>/tg unread</code></button
+              ><span class="copied-hint" aria-live="polite"></span
+            ></span>
+            <span class="ref-desc"
+              >List unread Telegram DMs (and groups when enabled) without
+              marking read.</span
+            >
+          </li>
+          <li class="ref-row">
+            <span class="ref-cmd-cell"
+              ><button type="button" class="ref-copy" data-copy="/tg read ">
+                <code>/tg read &lt;peer&gt; [limit]</code></button
+              ><span class="copied-hint" aria-live="polite"></span
+            ></span>
+            <span class="ref-desc"
+              >Read recent messages from an existing chat without marking
+              read.</span
+            >
+          </li>
+          <li class="ref-row">
+            <span class="ref-cmd-cell"
+              ><button type="button" class="ref-copy" data-copy="/tgsend ">
+                <code>/tgsend &lt;peer&gt; &lt;message&gt;</code></button
+              ><span class="copied-hint" aria-live="polite"></span
+            ></span>
+            <span class="ref-desc"
+              >Prepare an expiring confirmation prompt to send a 1-on-1 Telegram
+              DM.</span
+            >
+          </li>
+          <li class="ref-row">
+            <span class="ref-cmd-cell"
+              ><button type="button" class="ref-copy" data-copy="/confirmsend ">
+                <code>/confirmsend &lt;id&gt;</code></button
+              ><span class="copied-hint" aria-live="polite"></span
+            ></span>
+            <span class="ref-desc"
+              >Confirm sending a prepared 1-on-1 Telegram DM.</span
             >
           </li>
           <li class="ref-row">

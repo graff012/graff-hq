@@ -7,6 +7,7 @@ import {
   parseInlineButtons,
   planButtons,
   reminderButtons,
+  sendConfirmButtons,
 } from '../src/telegram/buttons.js';
 
 describe('Telegram inline buttons', () => {
@@ -22,6 +23,10 @@ describe('Telegram inline buttons', () => {
         `/confirmdelete ${uuid}`,
       );
       expect(callbackDataToCommand('del:no')).toBe('/cancel');
+      expect(callbackDataToCommand(`tgsend:ok:${uuid}`)).toBe(
+        `/confirmsend ${uuid}`,
+      );
+      expect(callbackDataToCommand('tgsend:no')).toBe('/cancel');
       expect(callbackDataToCommand('task:done:42')).toBe('/done 42');
       expect(callbackDataToCommand('tasks:open:2')).toBe('/tasks open 2');
       expect(callbackDataToCommand('tasks:done:10')).toBe('/tasks done 10');
@@ -52,6 +57,8 @@ describe('Telegram inline buttons', () => {
       expect(callbackDataToCommand('tasks:other:1')).toBeNull();
       expect(callbackDataToCommand('plan:ok:not-a-uuid')).toBeNull();
       expect(callbackDataToCommand(`del:ok:${uuid}; rm -rf /`)).toBeNull();
+      expect(callbackDataToCommand('tgsend:ok:not-a-uuid')).toBeNull();
+      expect(callbackDataToCommand(`tgsend:ok:${uuid}; rm -rf /`)).toBeNull();
       expect(callbackDataToCommand('rem:snooze:1:2h')).toBeNull();
       expect(callbackDataToCommand('rem:snooze:2147483648:1h')).toBeNull();
       expect(callbackDataToCommand('rem:cancel:2147483648')).toBeNull();
@@ -139,13 +146,18 @@ describe('Telegram inline buttons', () => {
   });
 
   describe('extractReplyButtons', () => {
-    test('extracts plan and delete confirmation buttons', () => {
+    test('extracts plan, delete, and send confirmation buttons', () => {
       expect(
         extractReplyButtons(`Review:\nConfirm: /confirmplan ${uuid}`),
       ).toEqual(planButtons(uuid));
       expect(
         extractReplyButtons(`Delete task #1?\nConfirm: /confirmdelete ${uuid}`),
       ).toEqual(deleteButtons(uuid));
+      expect(
+        extractReplyButtons(
+          `Review Telegram message before sending:\nTo: @alex\nMessage: Hi\n\nTo send it, send /confirmsend ${uuid}`,
+        ),
+      ).toEqual(sendConfirmButtons(uuid));
     });
 
     test('extracts open task completion buttons (max 6) and pagination', () => {

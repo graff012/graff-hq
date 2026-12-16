@@ -1,5 +1,13 @@
 # GRAFF HQ progress report
 
+## MTProto groups, read-only DMs, and human-confirmed DM sending — 2026-12-16
+
+- Extended `src/config/config.ts` and `.env.example` with opt-in `MTPROTO_ALLOW_GROUPS`, `MTPROTO_DM_READ_ENABLED`, `MTPROTO_DM_SEND_ENABLED`, and `MTPROTO_SEND_ALLOWLIST` (all defaulting to safe `false`/`[]`), allowing `MTPROTO_CHANNELS` to be empty when DM read or send is enabled.
+- Extended `src/research/mtproto-client.ts` (`verifyResolvedPublicChannel(..., allowGroups)` and `TeleprotoChannelClient`) with `listUnreadDialogs`, `readConversation` (read-only `GetHistory` without `ReadHistory`, scoped to existing recent dialogs), and `sendDirectMessage` (restricted strictly to existing non-bot, non-self 1-on-1 `Api.User` dialogs, never cold-messaging or blasting groups).
+- Added `MtprotoMessagingService` (`src/research/mtproto-messaging.ts`, exported from `MtprotoModule`), inline `[✉️ Confirm send]` / `[❌ Cancel]` buttons (`src/telegram/buttons.ts`), `Dispatcher` wiring for `/tg unread`, `/tg read <peer> [limit]`, `/tgsend <peer> <message>`, and `/confirmsend <uuid>` outside DB transactions, and `Outbox` delivery-time rechecks.
+- Enforced at-most-once sending by locking and consuming `PendingAction` (`mtproto-send-v1`, 10-minute TTL) inside PostgreSQL _before_ invoking `sendDirectMessage`, with `MTPROTO_SEND_ALLOWLIST`, 5s / 20-per-hour per-owner rate limits, and `FLOOD_WAIT` mapping.
+- Updated `docs/MT_PROTO_PLAN.md`, `web/index.html`, `PROJECT_STATUS.md`, `test/buttons.spec.ts`, `test/site.spec.ts`, `test/mtproto.spec.ts`, and `test/mtproto.embedded.ts` (mocked `MtprotoChannelClient`; live Telegram account calls were not executed in this session).
+
 ## MTProto allowlisted public channel ingestion — 2026-12-15
 
 - Added additive Migration #13 (`20261215000100_mtproto_channels`) introducing `MtprotoChannelCursor` with foreign key to `User`, unique `(ownerId, username)`, `(ownerId, lastSyncedAt)` index, and explicit SQL `CHECK` constraints on `username` and `lastMessageId`.

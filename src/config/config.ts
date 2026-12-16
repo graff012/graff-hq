@@ -12,7 +12,9 @@ const timezone = z.string().refine((value) => {
 }, 'must be a valid IANA timezone such as Asia/Tashkent');
 const optionalSecret = z.string().default('');
 export const MAX_LIST_ENTRIES = 10;
+export const MAX_SEND_ALLOWLIST_ENTRIES = 20;
 const CHANNEL_USERNAME_RE = /^[a-z][a-z0-9_]{3,31}$/;
+const TELEGRAM_USER_ID_RE = /^[1-9]\d{4,19}$/;
 
 function noTraversalOrControl(path: string): boolean {
   return (
@@ -66,6 +68,59 @@ const mtprotoChannels = z
         ctx.addIssue({
           code: 'custom',
           message: `entry ${index + 1} must be a valid public channel username (4-32 letters, digits, underscores, starting with a letter)`,
+        });
+        return z.NEVER;
+      }
+      if (!normalized.includes(clean)) normalized.push(clean);
+    }
+    return normalized;
+  });
+const mtprotoSendAllowlist = z
+  .string()
+  .default('[]')
+  .transform((raw, ctx): string[] => {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'is not valid JSON; expected a list like \'["username"]\'',
+      });
+      return z.NEVER;
+    }
+    if (!Array.isArray(parsed)) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'must be a JSON array of strings',
+      });
+      return z.NEVER;
+    }
+    if (parsed.length > MAX_SEND_ALLOWLIST_ENTRIES) {
+      ctx.addIssue({
+        code: 'custom',
+        message: `has ${parsed.length} entries; at most ${MAX_SEND_ALLOWLIST_ENTRIES} are allowed`,
+      });
+      return z.NEVER;
+    }
+    const normalized: string[] = [];
+    for (let index = 0; index < parsed.length; index++) {
+      const entry = parsed[index];
+      if (typeof entry !== 'string') {
+        ctx.addIssue({
+          code: 'custom',
+          message: `entry ${index + 1} must be a Telegram username or numeric user ID string`,
+        });
+        return z.NEVER;
+      }
+      const clean = entry.trim().replace(/^@+/, '').toLowerCase();
+      if (
+        !CHANNEL_USERNAME_RE.test(clean) &&
+        !TELEGRAM_USER_ID_RE.test(clean)
+      ) {
+        ctx.addIssue({
+          code: 'custom',
+          message: `entry ${index + 1} must be a valid Telegram username or positive numeric user ID`,
         });
         return z.NEVER;
       }
@@ -460,6 +515,19 @@ const schema = z
       .min(2000)
       .max(60000)
       .default(15000),
+    MTPROTO_ALLOW_GROUPS: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
+    MTPROTO_DM_READ_ENABLED: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
+    MTPROTO_DM_SEND_ENABLED: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
+    MTPROTO_SEND_ALLOWLIST: mtprotoSendAllowlist,
   })
   .superRefine((value, ctx) => {
     if (
@@ -513,12 +581,16 @@ const schema = z
           message: 'is required when MTPROTO_ENABLED is true',
         });
       }
-      if (value.MTPROTO_CHANNELS.length === 0) {
+      if (
+        value.MTPROTO_CHANNELS.length === 0 &&
+        !value.MTPROTO_DM_READ_ENABLED &&
+        !value.MTPROTO_DM_SEND_ENABLED
+      ) {
         ctx.addIssue({
           code: 'custom',
           path: ['MTPROTO_CHANNELS'],
           message:
-            'must contain at least one channel when MTPROTO_ENABLED is true',
+            'must contain at least one channel (or enable MTPROTO_DM_READ_ENABLED / MTPROTO_DM_SEND_ENABLED) when MTPROTO_ENABLED is true',
         });
       }
     }

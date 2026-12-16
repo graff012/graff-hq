@@ -5,6 +5,7 @@ import {
   TeleprotoChannelClient,
 } from './mtproto-client.js';
 import { MtprotoChannelService } from './mtproto-channels.js';
+import { MtprotoMessagingService } from './mtproto-messaging.js';
 
 @Module({
   providers: [
@@ -12,7 +13,12 @@ import { MtprotoChannelService } from './mtproto-channels.js';
     TeleprotoChannelClient,
     { provide: MTPROTO_CHANNEL_CLIENT, useExisting: TeleprotoChannelClient },
     MtprotoChannelService,
+    MtprotoMessagingService,
   ],
-  exports: [MtprotoChannelService, MTPROTO_CHANNEL_CLIENT],
+  exports: [
+    MtprotoChannelService,
+    MtprotoMessagingService,
+    MTPROTO_CHANNEL_CLIENT,
+  ],
 })
 export class MtprotoModule {}

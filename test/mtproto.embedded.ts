@@ -15,6 +15,7 @@ import {
   type MtprotoFetchResult,
 } from '../src/research/mtproto-client.js';
 import { MtprotoChannelService } from '../src/research/mtproto-channels.js';
+import { MtprotoMessagingService } from '../src/research/mtproto-messaging.js';
 import { ResearchService } from '../src/research/research.js';
 import { TaskService } from '../src/tasks/tasks.js';
 import { ActionExecutor } from '../src/telegram/actions.js';
@@ -37,7 +38,7 @@ describe('MTProto allowlisted public channel ingestion (embedded PostgreSQL)', (
 
   beforeEach(async () => {
     await embedded.db.$executeRawUnsafe(
-      'TRUNCATE "OutboundMessage", "TelegramUpdate", "ExecutionRecord", "MtprotoChannelCursor", "ResearchItem", "User" CASCADE',
+      'TRUNCATE "OutboundMessage", "TelegramUpdate", "ExecutionRecord", "PendingAction", "MtprotoChannelCursor", "ResearchItem", "User" CASCADE',
     );
   });
 
@@ -83,6 +84,36 @@ describe('MTProto allowlisted public channel ingestion (embedded PostgreSQL)', (
       },
     }) as Database;
     return { db, getDepth: () => depth };
+  }
+
+  function mockClient(
+    overrides: Partial<MtprotoChannelClient> = {},
+  ): MtprotoChannelClient {
+    return {
+      fetchChannelPosts: async () => ({
+        channelId: '777001',
+        username: 'alpha_chan',
+        title: 'Alpha',
+        highestMessageId: 0,
+        truncated: false,
+        posts: [],
+      }),
+      listUnreadDialogs: async () => [],
+      readConversation: async () => ({
+        peerId: '1001',
+        kind: 'dm',
+        title: 'Alex',
+        username: 'alex',
+        messages: [],
+      }),
+      sendDirectMessage: async () => ({
+        peerId: '1001',
+        title: 'Alex',
+        username: 'alex',
+        messageId: 101,
+      }),
+      ...overrides,
+    };
   }
 
   test('Migration #13 enforces username and lastMessageId CHECK constraints', async () => {
@@ -159,7 +190,7 @@ describe('MTProto allowlisted public channel ingestion (embedded PostgreSQL)', (
       auth,
       research,
       logger,
-      { fetchChannelPosts },
+      mockClient({ fetchChannelPosts }),
     );
 
     const first = await service.syncNow(owner.id, {
@@ -237,7 +268,7 @@ describe('MTProto allowlisted public channel ingestion (embedded PostgreSQL)', (
         );
       });
 
-    const client: MtprotoChannelClient = {
+    const client: MtprotoChannelClient = mockClient({
       fetchChannelPosts: async () => ({
         channelId: '777001',
         username: 'alpha_chan',
@@ -259,7 +290,7 @@ describe('MTProto allowlisted public channel ingestion (embedded PostgreSQL)', (
           },
         ],
       }),
-    };
+    });
     const service = new MtprotoChannelService(
       config,
       embedded.db,
@@ -312,7 +343,7 @@ describe('MTProto allowlisted public channel ingestion (embedded PostgreSQL)', (
       auth,
       new ResearchService(auth),
       new JsonLogger(),
-      { fetchChannelPosts },
+      mockClient({ fetchChannelPosts }),
     );
 
     const t0 = new Date('2026-12-15T10:00:00.000Z');
@@ -364,7 +395,7 @@ describe('MTProto allowlisted public channel ingestion (embedded PostgreSQL)', (
       auth,
       new ResearchService(auth),
       new JsonLogger(),
-      {
+      mockClient({
         fetchChannelPosts: async () => ({
           channelId: '777001',
           username: 'hijacked_other_channel',
@@ -380,7 +411,7 @@ describe('MTProto allowlisted public channel ingestion (embedded PostgreSQL)', (
             },
           ],
         }),
-      },
+      }),
     );
     const res = await service.syncNow(owner.id);
     expect(res.failed).toBe(1);
@@ -430,7 +461,7 @@ describe('MTProto allowlisted public channel ingestion (embedded PostgreSQL)', (
       auth,
       new ResearchService(auth),
       new JsonLogger(),
-      { fetchChannelPosts },
+      mockClient({ fetchChannelPosts }),
     );
 
     await expect(service.syncNow(otherUser.id)).rejects.toThrow(
@@ -478,7 +509,7 @@ describe('MTProto allowlisted public channel ingestion (embedded PostgreSQL)', (
       auth,
       research,
       logger,
-      {
+      mockClient({
         fetchChannelPosts: async () => ({
           channelId: '777001',
           username: 'alpha_chan',
@@ -494,7 +525,7 @@ describe('MTProto allowlisted public channel ingestion (embedded PostgreSQL)', (
             },
           ],
         }),
-      },
+      }),
     );
     const orchestrator = {
       prepare: jest.fn(async () => ({
@@ -601,7 +632,7 @@ describe('MTProto allowlisted public channel ingestion (embedded PostgreSQL)', (
       auth,
       new ResearchService(auth),
       new JsonLogger(),
-      { fetchChannelPosts },
+      mockClient({ fetchChannelPosts }),
     );
 
     await service.runScheduled(botId, () => true);
@@ -621,5 +652,418 @@ describe('MTProto allowlisted public channel ingestion (embedded PostgreSQL)', (
     });
     await service.runScheduled(botId, () => true);
     expect(fetchChannelPosts).toHaveBeenCalledTimes(2);
+  });
+
+  test('/tg unread, /tg read, /tgsend, inline buttons, double-tap replay, expiry, allowlist, and owner isolation', async () => {
+    const owner = await embedded.db.user.create({
+      data: { telegramId: ownerTelegramId },
+    });
+    const otherUser = await embedded.db.user.create({
+      data: { telegramId: secondTelegramId },
+    });
+    const inactiveOwner = await embedded.db.user.create({
+      data: { telegramId: '555555555', active: false },
+    });
+
+    let updateId = 100;
+    const makeMessage = (text: string, fromId = ownerTelegramId): Update => {
+      updateId += 1;
+      return {
+        update_id: updateId,
+        message: {
+          message_id: updateId,
+          date: Math.floor(Date.now() / 1000),
+          chat: { id: Number(fromId), type: 'private', first_name: 'Owner' },
+          from: { id: Number(fromId), is_bot: false, first_name: 'Owner' },
+          text,
+        },
+      };
+    };
+    const makeCallback = (data: string, fromId = ownerTelegramId): Update => {
+      updateId += 1;
+      return {
+        update_id: updateId,
+        callback_query: {
+          id: `cb-${updateId}`,
+          from: { id: Number(fromId), is_bot: false, first_name: 'Owner' },
+          chat_instance: 'inst',
+          data,
+          message: {
+            message_id: updateId,
+            date: Math.floor(Date.now() / 1000),
+            chat: { id: Number(fromId), type: 'private', first_name: 'Owner' },
+            text: 'Confirm',
+          },
+        },
+      };
+    };
+
+    const buildMessagingHarness = (
+      overrides: NodeJS.ProcessEnv = {},
+      clientOverrides: Partial<MtprotoChannelClient> = {},
+    ) => {
+      const { db, getDepth } = trackedDb();
+      const config = baseConfig({
+        MTPROTO_DM_READ_ENABLED: 'true',
+        MTPROTO_DM_SEND_ENABLED: 'true',
+        MTPROTO_ALLOW_GROUPS: 'true',
+        MTPROTO_SEND_ALLOWLIST: '["@alex"]',
+        ...overrides,
+      });
+      const auth = new Authorization(config);
+      const logger = new JsonLogger();
+      const tasks = new TaskService(auth);
+      const notes = new NoteService(auth);
+      const reminders = new ReminderService(auth, config, embedded.db);
+      const actions = new ActionExecutor(tasks, notes, reminders);
+      const inbox = new Inbox(embedded.db, auth, config);
+      const research = new ResearchService(auth);
+      const client = mockClient(clientOverrides);
+      const mtproto = new MtprotoChannelService(
+        config,
+        db,
+        auth,
+        research,
+        logger,
+        client,
+      );
+      const messaging = new MtprotoMessagingService(
+        config,
+        db,
+        mtproto,
+        client,
+      );
+      const orchestrator = {
+        prepare: jest.fn(async () => ({
+          kind: 'reply' as const,
+          text: 'unused',
+        })),
+      } as unknown as Orchestrator;
+      const dispatcher = new Dispatcher(
+        embedded.db,
+        auth,
+        tasks,
+        orchestrator,
+        inbox,
+        logger,
+        actions,
+        undefined,
+        undefined,
+        research,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        mtproto,
+        messaging,
+      );
+      return { inbox, dispatcher, messaging, orchestrator, getDepth };
+    };
+
+    // 1. Disabled flags reject /tg unread and /tgsend without calling client
+    const listUnreadDisabled = jest.fn<
+      MtprotoChannelClient['listUnreadDialogs']
+    >(async () => []);
+    const disabledHarness = buildMessagingHarness(
+      { MTPROTO_DM_READ_ENABLED: 'false', MTPROTO_DM_SEND_ENABLED: 'false' },
+      { listUnreadDialogs: listUnreadDisabled },
+    );
+    await disabledHarness.inbox.ingest(botId, [makeMessage('/tg unread')]);
+    await disabledHarness.dispatcher.process(
+      (await disabledHarness.inbox.claim(botId))!,
+    );
+    const disabledReadReply =
+      await embedded.db.outboundMessage.findUniqueOrThrow({
+        where: { operationKey: `${botId}:${updateId}:reply:0` },
+      });
+    expect(disabledReadReply.text).toContain('DM reading is disabled');
+    expect(listUnreadDisabled).not.toHaveBeenCalled();
+
+    await disabledHarness.inbox.ingest(botId, [
+      makeMessage('/tgsend @alex Hello'),
+    ]);
+    await disabledHarness.dispatcher.process(
+      (await disabledHarness.inbox.claim(botId))!,
+    );
+    const disabledSendReply =
+      await embedded.db.outboundMessage.findUniqueOrThrow({
+        where: { operationKey: `${botId}:${updateId}:reply:0` },
+      });
+    expect(disabledSendReply.text).toContain('DM sending is disabled');
+
+    // 2. Enabled DM reading runs outside DB transactions
+    const listUnreadDialogs = jest.fn<
+      MtprotoChannelClient['listUnreadDialogs']
+    >(async () => {
+      expect(enabledHarness.getDepth()).toBe(0);
+      return [
+        {
+          peerId: '2001',
+          kind: 'dm',
+          title: 'Alex',
+          username: 'alex',
+          unreadCount: 2,
+          lastMessageAt: 1790000100,
+          lastPreview: 'Ping on Tuesday?',
+        },
+      ];
+    });
+    const readConversation = jest.fn<MtprotoChannelClient['readConversation']>(
+      async (params) => {
+        expect(enabledHarness.getDepth()).toBe(0);
+        expect(params).toMatchObject({ target: 'alex', limit: 5 });
+        return {
+          peerId: '2001',
+          kind: 'dm',
+          title: 'Alex',
+          username: 'alex',
+          messages: [
+            {
+              messageId: 10,
+              publishedAt: 1790000050,
+              outgoing: false,
+              senderName: 'Alex',
+              text: 'Hey /done 1',
+            },
+            {
+              messageId: 11,
+              publishedAt: 1790000100,
+              outgoing: true,
+              senderName: 'You',
+              text: 'On it',
+            },
+          ],
+        };
+      },
+    );
+    const sendDirectMessage = jest.fn<
+      MtprotoChannelClient['sendDirectMessage']
+    >(async () => {
+      expect(enabledHarness.getDepth()).toBe(0);
+      return {
+        peerId: '2001',
+        title: 'Alex',
+        username: 'alex',
+        messageId: 500,
+      };
+    });
+
+    const enabledHarness = buildMessagingHarness(
+      {},
+      { listUnreadDialogs, readConversation, sendDirectMessage },
+    );
+
+    await enabledHarness.inbox.ingest(botId, [makeMessage('/tg unread')]);
+    await enabledHarness.dispatcher.process(
+      (await enabledHarness.inbox.claim(botId))!,
+    );
+    const unreadReply = await embedded.db.outboundMessage.findUniqueOrThrow({
+      where: { operationKey: `${botId}:${updateId}:reply:0` },
+    });
+    expect(unreadReply.text).toContain('[untrusted external messages]');
+    expect(unreadReply.text).toContain('Alex (@alex, 2 unread)');
+
+    await enabledHarness.inbox.ingest(botId, [makeMessage('/tg read @alex 5')]);
+    await enabledHarness.dispatcher.process(
+      (await enabledHarness.inbox.claim(botId))!,
+    );
+    const readReply = await embedded.db.outboundMessage.findUniqueOrThrow({
+      where: { operationKey: `${botId}:${updateId}:reply:0` },
+    });
+    expect(readReply.text).toContain(
+      '[untrusted external conversation — read-only]',
+    );
+    expect(readReply.text).toContain('Alex: Hey /done 1');
+    expect(readReply.text).toContain('You: On it');
+
+    // 3. /tgsend proposes PendingAction with inline buttons; tapping Confirm sends ONCE
+    await enabledHarness.inbox.ingest(botId, [
+      makeMessage('/tgsend @alex Hello there'),
+    ]);
+    await enabledHarness.dispatcher.process(
+      (await enabledHarness.inbox.claim(botId))!,
+    );
+    const pending = await embedded.db.pendingAction.findUniqueOrThrow({
+      where: { ownerId: owner.id },
+    });
+    const proposeReply = await embedded.db.outboundMessage.findUniqueOrThrow({
+      where: { operationKey: `${botId}:${updateId}:reply:0` },
+    });
+    expect(proposeReply.text).toContain(`/confirmsend ${pending.id}`);
+    expect(proposeReply.buttons).toEqual([
+      [
+        { text: '✉️ Confirm send', data: `tgsend:ok:${pending.id}` },
+        { text: '❌ Cancel', data: 'tgsend:no' },
+      ],
+    ]);
+
+    // First tap sends once and deletes PendingAction
+    await enabledHarness.inbox.ingest(botId, [
+      makeCallback(`tgsend:ok:${pending.id}`),
+    ]);
+    await enabledHarness.dispatcher.process(
+      (await enabledHarness.inbox.claim(botId))!,
+    );
+    const confirmReply = await embedded.db.outboundMessage.findUniqueOrThrow({
+      where: { operationKey: `${botId}:${updateId}:reply:0` },
+    });
+    expect(confirmReply.text).toBe('Sent Telegram message to @alex.');
+    expect(sendDirectMessage).toHaveBeenCalledTimes(1);
+    expect(sendDirectMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ target: 'alex', text: 'Hello there' }),
+      undefined,
+    );
+    expect(
+      await embedded.db.pendingAction.findUnique({ where: { id: pending.id } }),
+    ).toBeNull();
+
+    // 4. Double-tap replay on tgsend:ok:<uuid> does NOT send a second time
+    await enabledHarness.inbox.ingest(botId, [
+      makeCallback(`tgsend:ok:${pending.id}`),
+    ]);
+    await enabledHarness.dispatcher.process(
+      (await enabledHarness.inbox.claim(botId))!,
+    );
+    const replayReply = await embedded.db.outboundMessage.findUniqueOrThrow({
+      where: { operationKey: `${botId}:${updateId}:reply:0` },
+    });
+    expect(replayReply.text).toContain('unavailable or already used');
+    expect(sendDirectMessage).toHaveBeenCalledTimes(1);
+
+    // 4b. Rate limit blocks a rapid second send while preserving PendingAction
+    await enabledHarness.inbox.ingest(botId, [
+      makeMessage('/tgsend @alex Second fast message'),
+    ]);
+    await enabledHarness.dispatcher.process(
+      (await enabledHarness.inbox.claim(botId))!,
+    );
+    const fastPending = await embedded.db.pendingAction.findUniqueOrThrow({
+      where: { ownerId: owner.id },
+    });
+    await enabledHarness.inbox.ingest(botId, [
+      makeCallback(`tgsend:ok:${fastPending.id}`),
+    ]);
+    await enabledHarness.dispatcher.process(
+      (await enabledHarness.inbox.claim(botId))!,
+    );
+    const rateLimitedReply =
+      await embedded.db.outboundMessage.findUniqueOrThrow({
+        where: { operationKey: `${botId}:${updateId}:reply:0` },
+      });
+    expect(rateLimitedReply.text).toContain('Please wait');
+    expect(sendDirectMessage).toHaveBeenCalledTimes(1);
+    expect(
+      await embedded.db.pendingAction.findUnique({
+        where: { id: fastPending.id },
+      }),
+    ).not.toBeNull();
+    await enabledHarness.inbox.ingest(botId, [makeCallback('tgsend:no')]);
+    await enabledHarness.dispatcher.process(
+      (await enabledHarness.inbox.claim(botId))!,
+    );
+
+    // 5. Tapping tgsend:no cancels without sending
+    await enabledHarness.inbox.ingest(botId, [
+      makeMessage('/tgsend @alex Cancel me'),
+    ]);
+    await enabledHarness.dispatcher.process(
+      (await enabledHarness.inbox.claim(botId))!,
+    );
+    expect(
+      await embedded.db.pendingAction.findUnique({
+        where: { ownerId: owner.id },
+      }),
+    ).not.toBeNull();
+    await enabledHarness.inbox.ingest(botId, [makeCallback('tgsend:no')]);
+    await enabledHarness.dispatcher.process(
+      (await enabledHarness.inbox.claim(botId))!,
+    );
+    expect(
+      await embedded.db.pendingAction.findUnique({
+        where: { ownerId: owner.id },
+      }),
+    ).toBeNull();
+    expect(sendDirectMessage).toHaveBeenCalledTimes(1);
+
+    // 6. Expired confirmation (after 10 min) is rejected without sending
+    await enabledHarness.inbox.ingest(botId, [
+      makeMessage('/tgsend @alex Too late'),
+    ]);
+    await enabledHarness.dispatcher.process(
+      (await enabledHarness.inbox.claim(botId))!,
+    );
+    const expiredPending = await embedded.db.pendingAction.findUniqueOrThrow({
+      where: { ownerId: owner.id },
+    });
+    await embedded.db.pendingAction.update({
+      where: { id: expiredPending.id },
+      data: { expiresAt: new Date(Date.now() - 60000) },
+    });
+    await enabledHarness.inbox.ingest(botId, [
+      makeCallback(`tgsend:ok:${expiredPending.id}`),
+    ]);
+    await enabledHarness.dispatcher.process(
+      (await enabledHarness.inbox.claim(botId))!,
+    );
+    const expiredReply = await embedded.db.outboundMessage.findUniqueOrThrow({
+      where: { operationKey: `${botId}:${updateId}:reply:0` },
+    });
+    expect(expiredReply.text).toContain('expired');
+    expect(sendDirectMessage).toHaveBeenCalledTimes(1);
+
+    // 7. MTPROTO_SEND_ALLOWLIST blocks non-allowlisted recipients
+    await enabledHarness.inbox.ingest(botId, [
+      makeMessage('/tgsend @stranger Hello stranger'),
+    ]);
+    await enabledHarness.dispatcher.process(
+      (await enabledHarness.inbox.claim(botId))!,
+    );
+    const allowlistReply = await embedded.db.outboundMessage.findUniqueOrThrow({
+      where: { operationKey: `${botId}:${updateId}:reply:0` },
+    });
+    expect(allowlistReply.text).toContain('MTPROTO_SEND_ALLOWLIST');
+    expect(sendDirectMessage).toHaveBeenCalledTimes(1);
+
+    // 8. Non-work-owner & inactive owner are blocked across all DM read/send commands
+    for (const cmd of [
+      '/tg unread',
+      '/tg read @alex 5',
+      '/tgsend @alex Hi',
+      `/confirmsend ${pending.id}`,
+    ]) {
+      await enabledHarness.inbox.ingest(botId, [
+        makeMessage(cmd, secondTelegramId),
+      ]);
+      await enabledHarness.dispatcher.process(
+        (await enabledHarness.inbox.claim(botId))!,
+      );
+      const nonOwnerReply = await embedded.db.outboundMessage.findUniqueOrThrow(
+        {
+          where: { operationKey: `${botId}:${updateId}:reply:0` },
+        },
+      );
+      expect(nonOwnerReply.text).toContain('work owner');
+    }
+    await expect(
+      enabledHarness.messaging.listUnread(inactiveOwner.id),
+    ).rejects.toThrow('FORBIDDEN');
+    await expect(
+      enabledHarness.messaging.readConversation(inactiveOwner.id, '@alex', 5),
+    ).rejects.toThrow('FORBIDDEN');
+    await expect(
+      enabledHarness.messaging.consumeAndSend(inactiveOwner.id, pending.id),
+    ).rejects.toThrow('FORBIDDEN');
+    await expect(
+      enabledHarness.messaging.listUnread(otherUser.id),
+    ).rejects.toThrow('WORK_OWNER_REQUIRED');
+    expect(enabledHarness.orchestrator.prepare).not.toHaveBeenCalled();
   });
 });

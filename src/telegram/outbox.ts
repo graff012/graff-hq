@@ -125,6 +125,7 @@ export class Outbox {
             'connectionStatus',
             'searchX',
             'mtprotoChannelsSync',
+            'mtprotoMessaging',
             'scheduledMorningBriefing',
             'scheduledEveningBriefing',
           ].includes(execution.operation)
@@ -137,6 +138,15 @@ export class Outbox {
             throw new UserError(
               'FORBIDDEN',
               'Work access was disabled before delivery.',
+            );
+          if (
+            (execution.operation === 'mtprotoChannelsSync' ||
+              execution.operation === 'mtprotoMessaging') &&
+            !this.config.values.MTPROTO_ENABLED
+          )
+            throw new UserError(
+              'FORBIDDEN',
+              'MTProto access was disabled before delivery.',
             );
           if (
             execution.operation === 'searchX' &&

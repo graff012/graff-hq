@@ -95,6 +95,9 @@ export class MtprotoChannelService {
     const now = new Date();
     const lines = [
       `MTProto channels: ${this.enabled ? 'enabled' : 'disabled'}`,
+      `Groups: ${this.config.values.MTPROTO_ALLOW_GROUPS ? 'enabled' : 'disabled'}`,
+      `DM read: ${this.config.values.MTPROTO_DM_READ_ENABLED ? 'enabled' : 'disabled'}`,
+      `DM send: ${this.config.values.MTPROTO_DM_SEND_ENABLED ? 'enabled (confirm required)' : 'disabled'}`,
       `Session file: ${sessionExists ? 'present' : 'missing (run pnpm tg:connect locally)'}`,
       `Allowlisted channels (${channels.length}): ${channels.length ? channels.map((c) => `@${c}`).join(', ') : 'none'}`,
     ];
@@ -177,6 +180,7 @@ export class MtprotoChannelService {
             maxPosts: this.config.values.MTPROTO_MAX_POSTS_PER_CHANNEL,
             timeoutMs: this.config.values.MTPROTO_REQUEST_TIMEOUT_MS,
             expectedChannelId: cursor?.channelId ?? null,
+            allowGroups: this.config.values.MTPROTO_ALLOW_GROUPS,
           },
           options?.signal,
         );

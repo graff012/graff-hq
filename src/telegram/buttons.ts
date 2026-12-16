@@ -43,6 +43,7 @@ const UUID_RE =
   '([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})';
 const PLAN_OK_RE = new RegExp(`^plan:ok:${UUID_RE}$`, 'i');
 const DEL_OK_RE = new RegExp(`^del:ok:${UUID_RE}$`, 'i');
+const TGSEND_OK_RE = new RegExp(`^tgsend:ok:${UUID_RE}$`, 'i');
 const TASK_DONE_RE = /^task:done:([1-9]\d{0,9})$/;
 const TASKS_PAGE_RE = /^tasks:(open|done|all):([1-9]\d{0,4})$/;
 const REM_SNOOZE_RE = /^rem:snooze:([1-9]\d{0,9}):(1h|tmrw9)$/;
@@ -52,11 +53,14 @@ const HH_SAVE_RE = /^hh:save:([1-9]\d{0,19}):(ru|uz)$/;
 const MAX_INT32 = 2147483647;
 
 export function callbackDataToCommand(data: string): string | null {
-  if (data === 'plan:no' || data === 'del:no') return '/cancel';
+  if (data === 'plan:no' || data === 'del:no' || data === 'tgsend:no')
+    return '/cancel';
   let m = PLAN_OK_RE.exec(data);
   if (m) return `/confirmplan ${m[1]}`;
   m = DEL_OK_RE.exec(data);
   if (m) return `/confirmdelete ${m[1]}`;
+  m = TGSEND_OK_RE.exec(data);
+  if (m) return `/confirmsend ${m[1]}`;
   m = TASK_DONE_RE.exec(data);
   if (m && Number(m[1]) <= MAX_INT32) return `/done ${m[1]}`;
   m = TASKS_PAGE_RE.exec(data);
@@ -84,6 +88,15 @@ export function deleteButtons(proposalId: string): InlineButtonRows {
     [
       { text: '🗑 Confirm delete', data: `del:ok:${proposalId}` },
       { text: '❌ Cancel', data: 'del:no' },
+    ],
+  ];
+}
+
+export function sendConfirmButtons(proposalId: string): InlineButtonRows {
+  return [
+    [
+      { text: '✉️ Confirm send', data: `tgsend:ok:${proposalId}` },
+      { text: '❌ Cancel', data: 'tgsend:no' },
     ],
   ];
 }
@@ -122,6 +135,7 @@ export function hhDigestButtons(
 
 const CONFIRM_PLAN_RE = new RegExp(`\\/confirmplan ${UUID_RE}`, 'i');
 const CONFIRM_DELETE_RE = new RegExp(`\\/confirmdelete ${UUID_RE}`, 'i');
+const CONFIRM_SEND_RE = new RegExp(`\\/confirmsend ${UUID_RE}`, 'i');
 const OPEN_TASK_LINE_RE = /^#([1-9]\d{0,9})\s+(?!✓)/;
 const MORE_TASKS_RE = /More tasks: \/tasks (open|done|all) ([1-9]\d{0,4})/;
 
@@ -133,6 +147,9 @@ export function extractReplyButtons(
 
   const deleteMatch = CONFIRM_DELETE_RE.exec(replyText);
   if (deleteMatch) return deleteButtons(deleteMatch[1]!);
+
+  const sendMatch = CONFIRM_SEND_RE.exec(replyText);
+  if (sendMatch) return sendConfirmButtons(sendMatch[1]!);
 
   const taskButtons: InlineButton[] = [];
   for (const line of replyText.split('\n')) {

@@ -21,6 +21,10 @@ import {
   extractFloodWaitSeconds,
   verifyResolvedPublicChannel,
 } from '../src/research/mtproto-client.js';
+import {
+  normalizePeerTarget,
+  parseTgCommand,
+} from '../src/research/mtproto-messaging.js';
 
 describe('MTProto auth, config, and channel verification', () => {
   const validKey = 'ab'.repeat(32);
@@ -158,6 +162,16 @@ describe('MTProto auth, config, and channel verification', () => {
     expect(() => verifyResolvedPublicChannel(megagroup, 'techfeed')).toThrow(
       'MTPROTO_CHANNEL_MISMATCH',
     );
+    expect(
+      verifyResolvedPublicChannel(megagroup, 'techfeed', null, true),
+    ).toEqual({
+      channelId: '100123457',
+      username: 'techfeed',
+      title: 'Group Chat',
+    });
+    expect(() =>
+      verifyResolvedPublicChannel(megagroup, 'othergroup', null, true),
+    ).toThrow('MTPROTO_CHANNEL_MISMATCH');
 
     const user = new Api.User({
       id: helpers.returnBigInt(12345),
@@ -167,6 +181,9 @@ describe('MTProto auth, config, and channel verification', () => {
     expect(() => verifyResolvedPublicChannel(user, 'techfeed')).toThrow(
       'MTPROTO_CHANNEL_MISMATCH',
     );
+    expect(() =>
+      verifyResolvedPublicChannel(user, 'techfeed', null, true),
+    ).toThrow('MTPROTO_CHANNEL_MISMATCH');
 
     const basicChat = new Api.Chat({
       id: helpers.returnBigInt(555),
@@ -179,6 +196,9 @@ describe('MTProto auth, config, and channel verification', () => {
     expect(() => verifyResolvedPublicChannel(basicChat, 'techfeed')).toThrow(
       'MTPROTO_CHANNEL_MISMATCH',
     );
+    expect(() =>
+      verifyResolvedPublicChannel(basicChat, 'techfeed', null, true),
+    ).toThrow('MTPROTO_CHANNEL_MISMATCH');
 
     const forbidden = new Api.ChannelForbidden({
       id: helpers.returnBigInt(556),
@@ -248,5 +268,77 @@ describe('MTProto auth, config, and channel verification', () => {
         'MTPROTO_CHANNELS',
       ]),
     );
+
+    const dmOnlyConfig = parseConfig({
+      DATABASE_URL: 'postgresql://test:test@localhost:55439/graffhq_test',
+      LLM_PROVIDER: 'none',
+      MTPROTO_ENABLED: 'true',
+      MTPROTO_API_ID: '123456',
+      MTPROTO_API_HASH: 'secret-api-hash-value',
+      MTPROTO_SESSION_KEY: validKey,
+      MTPROTO_CHANNELS: '[]',
+      MTPROTO_ALLOW_GROUPS: 'true',
+      MTPROTO_DM_READ_ENABLED: 'true',
+      MTPROTO_DM_SEND_ENABLED: 'true',
+      MTPROTO_SEND_ALLOWLIST: '["@Alex_User", "alex_user", "12345678"]',
+    });
+    expect(dmOnlyConfig.MTPROTO_ALLOW_GROUPS).toBe(true);
+    expect(dmOnlyConfig.MTPROTO_DM_READ_ENABLED).toBe(true);
+    expect(dmOnlyConfig.MTPROTO_DM_SEND_ENABLED).toBe(true);
+    expect(dmOnlyConfig.MTPROTO_SEND_ALLOWLIST).toEqual([
+      'alex_user',
+      '12345678',
+    ]);
+
+    expect(() =>
+      parseConfig({
+        DATABASE_URL: 'postgresql://test:test@localhost:55439/graffhq_test',
+        LLM_PROVIDER: 'none',
+        MTPROTO_SEND_ALLOWLIST: '["bad!peer"]',
+      }),
+    ).toThrow(ConfigurationError);
+  });
+
+  test('normalizePeerTarget and parseTgCommand validate targets and parse DM commands', () => {
+    expect(normalizePeerTarget('@Alex_User')).toBe('alex_user');
+    expect(normalizePeerTarget('alex_user')).toBe('alex_user');
+    expect(normalizePeerTarget('12345678')).toBe('12345678');
+    expect(normalizePeerTarget('')).toBeNull();
+    expect(normalizePeerTarget('@@alex')).toBeNull();
+    expect(normalizePeerTarget('@12345')).toBeNull();
+    expect(normalizePeerTarget('123')).toBeNull();
+    expect(normalizePeerTarget('bad peer')).toBeNull();
+
+    expect(parseTgCommand('/tg unread')).toEqual({ kind: 'unread' });
+    expect(parseTgCommand('/tg read @alex 5')).toEqual({
+      kind: 'read',
+      target: '@alex',
+      limit: 5,
+    });
+    expect(parseTgCommand('/tg read @alex 99')).toEqual({
+      kind: 'read',
+      target: '@alex',
+      limit: 20,
+    });
+    expect(parseTgCommand('/tg read @alex')).toEqual({
+      kind: 'read',
+      target: '@alex',
+      limit: 10,
+    });
+    expect(parseTgCommand('/tg')).toEqual({ kind: 'usage' });
+    expect(parseTgCommand('/tg unknown')).toEqual({ kind: 'usage' });
+    expect(parseTgCommand('/tgsend @alex Hello there')).toEqual({
+      kind: 'proposeSend',
+      target: '@alex',
+      text: 'Hello there',
+    });
+    expect(parseTgCommand('/tgsend @alex')).toEqual({ kind: 'usage' });
+    expect(
+      parseTgCommand('/confirmsend 11111111-2222-3333-4444-555555555555'),
+    ).toEqual({
+      kind: 'confirmSend',
+      id: '11111111-2222-3333-4444-555555555555',
+    });
+    expect(parseTgCommand('/tasks')).toBeNull();
   });
 });
