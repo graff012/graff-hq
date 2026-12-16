@@ -12,6 +12,7 @@ const timezone = z.string().refine((value) => {
 }, 'must be a valid IANA timezone such as Asia/Tashkent');
 const optionalSecret = z.string().default('');
 export const MAX_LIST_ENTRIES = 10;
+export const MAX_MTPROTO_CHANNELS = 30;
 export const MAX_SEND_ALLOWLIST_ENTRIES = 20;
 const CHANNEL_USERNAME_RE = /^[a-z][a-z0-9_]{3,31}$/;
 const TELEGRAM_USER_ID_RE = /^[1-9]\d{4,19}$/;
@@ -46,10 +47,10 @@ const mtprotoChannels = z
       });
       return z.NEVER;
     }
-    if (parsed.length > MAX_LIST_ENTRIES) {
+    if (parsed.length > MAX_MTPROTO_CHANNELS) {
       ctx.addIssue({
         code: 'custom',
-        message: `has ${parsed.length} entries; at most ${MAX_LIST_ENTRIES} are allowed`,
+        message: `has ${parsed.length} entries; at most ${MAX_MTPROTO_CHANNELS} are allowed`,
       });
       return z.NEVER;
     }
