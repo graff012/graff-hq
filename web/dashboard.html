@@ -1,74 +1,67 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>GRAFF HQ — Command Center</title>
     <style>
-      :root {
-        --_bg: #ffffff;
-        --_fg: #18181b;
-        --_muted: #52525b;
-        --_border: #e4e4e7;
-        --_surface: #f4f4f5;
-        --_accent: #2563eb;
-        --_warn: #b45309;
-
-        --bg: var(--background, var(--_bg));
-        --fg: var(--foreground, var(--_fg));
-        --muted-fg: var(--muted-foreground, var(--_muted));
-        --line: var(--border, var(--_border));
-        --surface: var(--card, var(--_surface));
-        --accent: var(--primary, var(--_accent));
-        --warn: var(--_warn);
-        --font-sans: ui-sans-serif, system-ui, -apple-system, sans-serif;
-        --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
-      }
-
-      @media (prefers-color-scheme: dark) {
-        :root {
-          --_bg: #111214;
-          --_fg: #eceef1;
-          --_muted: #9ca3af;
-          --_border: #26292e;
-          --_surface: #181a1e;
-          --_accent: #60a5fa;
-          --_warn: #fbbf24;
-        }
+      :root,
+      :root[data-theme='dark'] {
+        --bg: #0a0b0e;
+        --pane: #111318;
+        --pane-head: #151821;
+        --pane-hover: #181c26;
+        --border: #252834;
+        --border-strong: #3c4257;
+        --fg: #edf0f5;
+        --fg-body: #cdd4e0;
+        --muted: #8f99ae;
+        --accent: #58a6ff;
+        --green: #3fb950;
+        --green-bg: rgba(63, 185, 80, 0.14);
+        --red: #ff6b63;
+        --red-bg: rgba(248, 81, 73, 0.16);
+        --amber: #e3b341;
+        --amber-bg: rgba(227, 179, 65, 0.16);
+        --cyan: #39c5cf;
+        --cyan-bg: rgba(57, 197, 207, 0.15);
+        --purple: #b388ff;
+        --purple-bg: rgba(163, 113, 247, 0.16);
+        --pill-bg: #1c202c;
+        --pill-fg: #edf0f5;
+        --input-bg: #0d0f14;
+        --font-mono:
+          'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco,
+          Consolas, monospace;
+        --font-sans:
+          ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+          'Segoe UI', sans-serif;
       }
 
       :root[data-theme='light'] {
-        --_bg: #ffffff;
-        --_fg: #18181b;
-        --_muted: #52525b;
-        --_border: #e4e4e7;
-        --_surface: #f4f4f5;
-        --_accent: #2563eb;
-        --_warn: #b45309;
-        --bg: var(--_bg);
-        --fg: var(--_fg);
-        --muted-fg: var(--_muted);
-        --line: var(--_border);
-        --surface: var(--_surface);
-        --accent: var(--_accent);
-        --warn: var(--_warn);
-      }
-
-      :root[data-theme='dark'] {
-        --_bg: #111214;
-        --_fg: #eceef1;
-        --_muted: #9ca3af;
-        --_border: #26292e;
-        --_surface: #181a1e;
-        --_accent: #60a5fa;
-        --_warn: #fbbf24;
-        --bg: var(--_bg);
-        --fg: var(--_fg);
-        --muted-fg: var(--_muted);
-        --line: var(--_border);
-        --surface: var(--_surface);
-        --accent: var(--_accent);
-        --warn: var(--_warn);
+        --bg: #f3f5f8;
+        --pane: #ffffff;
+        --pane-head: #edf0f5;
+        --pane-hover: #f7f9fc;
+        --border: #ccd3e0;
+        --border-strong: #9aa5ba;
+        --fg: #121620;
+        --fg-body: #2d3646;
+        --muted: #556075;
+        --accent: #0b63ce;
+        --green: #147a34;
+        --green-bg: #e6f6eb;
+        --red: #c9252d;
+        --red-bg: #fdebec;
+        --amber: #9c6200;
+        --amber-bg: #fef4df;
+        --cyan: #086e7d;
+        --cyan-bg: #e5f6f8;
+        --purple: #6b38c9;
+        --purple-bg: #f2ebfe;
+        --pill-bg: #e6ebf3;
+        --pill-fg: #121620;
+        --input-bg: #f8f9fc;
       }
 
       *,
@@ -79,6 +72,7 @@
 
       html {
         -webkit-text-size-adjust: 100%;
+        overflow-x: hidden;
       }
 
       body {
@@ -86,9 +80,10 @@
         background: var(--bg);
         color: var(--fg);
         font-family: var(--font-sans);
-        font-size: 14px;
+        font-size: 13.5px;
         line-height: 1.5;
         -webkit-font-smoothing: antialiased;
+        overflow-x: hidden;
       }
 
       a {
@@ -100,535 +95,1072 @@
         color: var(--accent);
       }
 
-      :focus-visible {
-        outline: 2px solid var(--accent);
-        outline-offset: 2px;
-      }
-
-      button {
+      button,
+      input {
         font: inherit;
         color: inherit;
       }
 
-      .wrap {
-        max-width: 1040px;
+      :focus-visible {
+        outline: 1px solid var(--accent);
+        outline-offset: 1px;
+      }
+
+      .shell {
+        max-width: 1200px;
         margin: 0 auto;
-        padding: 0 20px;
+        padding: 16px 18px 32px;
+        min-width: 0;
       }
 
-      .topbar {
-        border-bottom: 1px solid var(--line);
-      }
-
-      .topbar-inner {
+      /* ── Top tmux-style status bar ── */
+      .tmux-bar {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 12px 16px;
-        padding: 12px 0;
+        gap: 10px 16px;
         flex-wrap: wrap;
+        background: var(--pane);
+        border: 1px solid var(--border);
+        border-radius: 3px;
+        padding: 10px 14px;
+        font-family: var(--font-mono);
+        font-size: 12px;
+        margin-bottom: 14px;
+      }
+
+      .tmux-left {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        flex-wrap: wrap;
+        min-width: 0;
       }
 
       .brand {
-        display: flex;
-        align-items: baseline;
-        gap: 10px;
-        flex-wrap: wrap;
-      }
-
-      .brand-name {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
         font-weight: 700;
-        font-size: 14px;
-        letter-spacing: -0.01em;
+        letter-spacing: 0.03em;
+        color: var(--fg);
+        white-space: nowrap;
       }
 
-      .live-meta {
-        font-family: var(--font-mono);
-        font-size: 12px;
-        color: var(--muted-fg);
+      .live-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--green);
+        display: inline-block;
+        flex-shrink: 0;
       }
 
-      .controls {
+      .sync-meta {
+        color: var(--muted);
+        font-size: 11.5px;
+        white-space: nowrap;
+      }
+
+      .tmux-actions {
         display: flex;
         align-items: center;
-        gap: 10px;
+        gap: 8px;
         flex-wrap: wrap;
-        font-size: 13px;
       }
 
-      .btn {
-        background: transparent;
-        border: 1px solid var(--line);
-        border-radius: 4px;
-        padding: 3px 9px;
-        font-size: 12px;
+      .tui-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background: var(--pane-head);
+        border: 1px solid var(--border);
+        border-radius: 2px;
+        padding: 6px 11px;
+        min-height: 32px;
+        font-family: var(--font-mono);
+        font-size: 11.5px;
         color: var(--fg);
         cursor: pointer;
+        white-space: nowrap;
       }
 
-      .btn:hover:not(:disabled) {
-        border-color: var(--muted-fg);
-        background: var(--surface);
+      .tui-btn:hover:not(:disabled) {
+        border-color: var(--accent);
+        color: var(--accent);
       }
 
-      .btn:disabled {
+      .tui-btn:disabled {
         opacity: 0.55;
         cursor: default;
       }
 
-      .nav-link {
-        color: var(--muted-fg);
-        font-size: 13px;
-        padding: 2px 4px;
+      .tui-btn-muted {
+        color: var(--muted);
       }
 
-      .nav-link:hover {
-        color: var(--fg);
-      }
-
-      .summary-strip {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 10px 22px;
-        padding: 11px 0;
-        border-bottom: 1px solid var(--line);
-        font-size: 12.5px;
-      }
-
-      .metric {
-        display: flex;
-        align-items: baseline;
-        gap: 6px;
-      }
-
-      .metric-label {
-        color: var(--muted-fg);
-      }
-
-      .metric-val {
-        font-family: var(--font-mono);
-        font-weight: 600;
-      }
-
-      .jump-bar {
-        display: flex;
-        align-items: center;
-        gap: 16px;
-        border-bottom: 1px solid var(--line);
-        overflow-x: auto;
-        padding-top: 4px;
-      }
-
-      .jump-btn {
-        background: transparent;
-        border: 0;
-        border-bottom: 2px solid transparent;
-        padding: 7px 2px;
-        margin-bottom: -1px;
-        font-size: 13px;
-        color: var(--muted-fg);
-        white-space: nowrap;
-        cursor: pointer;
-      }
-
-      .jump-btn:hover {
-        color: var(--fg);
-      }
-
-      .jump-btn.is-active {
-        color: var(--fg);
-        font-weight: 500;
-        border-bottom-color: var(--accent);
-      }
-
-      main {
-        padding: 20px 0 36px;
-      }
-
-      .status-banner {
-        margin: 0 0 16px;
-        padding: 8px 12px;
-        border: 1px solid var(--line);
-        border-radius: 4px;
-        background: var(--surface);
-        font-size: 12.5px;
-        color: var(--muted-fg);
-      }
-
-      .grid-2 {
+      /* ── KPI strip (5 cols desktop, 2 cols mobile) ── */
+      .kpi-grid {
         display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 24px 28px;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 12px;
+        margin-bottom: 14px;
       }
 
-      .panel {
-        border-top: 1px solid var(--line);
-        padding-top: 12px;
+      .kpi-cell {
+        background: var(--pane);
+        border: 1px solid var(--border);
+        border-radius: 3px;
+        padding: 12px 14px;
         min-width: 0;
       }
 
-      .panel-full {
-        grid-column: 1 / -1;
+      .kpi-label {
+        font-family: var(--font-mono);
+        font-size: 10.5px;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--muted);
+        margin-bottom: 6px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
 
-      .panel[hidden] {
+      .kpi-val {
+        font-family: var(--font-mono);
+        font-size: 15px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      .kpi-sub {
+        font-size: 11px;
+        font-weight: 500;
+        color: var(--muted);
+      }
+
+      .kpi-warn {
+        color: var(--amber);
+      }
+
+      .budget-track {
+        height: 3px;
+        background: var(--border);
+        margin-top: 8px;
+        border-radius: 1px;
+        overflow: hidden;
+      }
+
+      .budget-fill {
+        height: 100%;
+        width: 0%;
+        background: var(--green);
+      }
+
+      /* ── Horizontally scrollable TUI tab strip ── */
+      .tab-strip {
+        display: flex;
+        align-items: stretch;
+        gap: 6px;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        border-bottom: 1px solid var(--border);
+        margin-bottom: 16px;
+        padding-bottom: 0;
+      }
+
+      .tab-strip::-webkit-scrollbar {
         display: none;
       }
 
-      .panel-head {
-        display: flex;
-        align-items: baseline;
-        justify-content: space-between;
-        gap: 12px;
-        margin-bottom: 10px;
-        flex-wrap: wrap;
+      .tab-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        min-height: 42px;
+        padding: 0 14px;
+        background: transparent;
+        border: 1px solid transparent;
+        border-bottom: 2px solid transparent;
+        margin-bottom: -1px;
+        font-family: var(--font-mono);
+        font-size: 12px;
+        color: var(--muted);
+        white-space: nowrap;
+        cursor: pointer;
+        flex-shrink: 0;
       }
 
-      h2 {
-        margin: 0;
-        font-size: 15px;
+      .tab-item:hover {
+        color: var(--fg);
+        background: var(--pane);
+      }
+
+      .tab-item.is-active {
+        color: var(--fg);
+        background: var(--pane);
+        border-color: var(--border) var(--border) var(--accent);
+        border-top-left-radius: 3px;
+        border-top-right-radius: 3px;
         font-weight: 600;
-        letter-spacing: -0.01em;
       }
 
-      .panel-note {
+      .tab-idx {
+        color: var(--muted);
+        font-size: 10.5px;
+      }
+
+      .tab-item.is-active .tab-idx {
+        color: var(--accent);
+      }
+
+      .error-banner {
         font-family: var(--font-mono);
         font-size: 11.5px;
-        color: var(--muted-fg);
+        color: var(--red);
+        background: var(--red-bg);
+        border: 1px solid rgba(248, 81, 73, 0.35);
+        border-radius: 2px;
+        padding: 9px 12px;
+        margin-bottom: 14px;
+        overflow-wrap: anywhere;
       }
 
-      .subhead {
-        margin: 12px 0 6px;
-        font-size: 11.5px;
-        font-weight: 600;
-        text-transform: uppercase;
-        letter-spacing: 0.04em;
-        color: var(--muted-fg);
+      .error-banner[hidden] {
+        display: none;
       }
 
-      .subhead:first-of-type {
-        margin-top: 4px;
+      /* ── Main 2-column desktop / 1-column mobile TUI grid ── */
+      .tui-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 16px;
+        align-items: start;
       }
 
-      .tabs {
+      .pane {
+        background: var(--pane);
+        border: 1px solid var(--border);
+        border-radius: 3px;
+        min-width: 0;
+        overflow: hidden;
+      }
+
+      .pane-full {
+        grid-column: 1 / -1;
+      }
+
+      .pane[hidden] {
+        display: none;
+      }
+
+      .pane-head {
         display: flex;
         align-items: center;
-        gap: 14px;
-        border-bottom: 1px solid var(--line);
-        margin-bottom: 8px;
-        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 12px;
+        background: var(--pane-head);
+        border-bottom: 1px solid var(--border);
+        padding: 10px 16px;
+        font-family: var(--font-mono);
+        font-size: 12px;
+        min-width: 0;
       }
 
-      .tab-btn {
+      .pane-title {
+        font-weight: 700;
+        color: var(--fg);
+        letter-spacing: 0.03em;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .pane-glyph {
+        color: var(--muted);
+        font-weight: 400;
+        margin-right: 6px;
+      }
+
+      .pane-meta {
+        color: var(--muted);
+        font-size: 11px;
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+
+      .pane-body {
+        padding: 16px;
+        min-width: 0;
+      }
+
+      /* ── Inline command input (> add todo...) ── */
+      .cmd-form {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        background: var(--input-bg);
+        border: 1px solid var(--border);
+        border-radius: 2px;
+        padding: 2px 12px;
+        margin-bottom: 18px;
+      }
+
+      .cmd-form:focus-within {
+        border-color: var(--accent);
+      }
+
+      .cmd-prompt {
+        font-family: var(--font-mono);
+        font-size: 12.5px;
+        font-weight: 700;
+        color: var(--green);
+        flex-shrink: 0;
+      }
+
+      .cmd-input {
+        flex: 1 1 auto;
+        min-width: 0;
         background: transparent;
         border: 0;
-        border-bottom: 2px solid transparent;
-        padding: 5px 2px;
-        margin-bottom: -1px;
+        padding: 10px 2px;
+        font-family: var(--font-mono);
         font-size: 12.5px;
-        color: var(--muted-fg);
+        color: var(--fg);
+      }
+
+      .cmd-input:focus {
+        outline: none;
+      }
+
+      .cmd-input::placeholder {
+        color: var(--muted);
+      }
+
+      .cmd-submit {
+        background: transparent;
+        border: 0;
+        padding: 6px 6px;
+        font-family: var(--font-mono);
+        font-size: 11.5px;
+        color: var(--muted);
         cursor: pointer;
+        flex-shrink: 0;
       }
 
-      .tab-btn:hover {
-        color: var(--fg);
+      .cmd-submit:hover:not(:disabled) {
+        color: var(--accent);
       }
 
-      .tab-btn.is-active {
-        color: var(--fg);
+      .cmd-submit:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+
+      /* ── Sub-section dividers inside panes ── */
+      .subhead {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        font-family: var(--font-mono);
+        font-size: 10.5px;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--muted);
+        margin: 20px 0 10px;
+        padding-bottom: 6px;
+        border-bottom: 1px dashed var(--border);
+      }
+
+      .subhead:first-child {
+        margin-top: 0;
+      }
+
+      /* ── Badges ── */
+      .badge {
+        display: inline-block;
+        font-family: var(--font-mono);
+        font-size: 10.5px;
+        font-weight: 700;
+        line-height: 1.25;
+        padding: 1px 5px;
+        border-radius: 2px;
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+
+      .badge-overdue {
+        color: var(--red);
+        background: var(--red-bg);
+        border: 1px solid rgba(248, 81, 73, 0.35);
+      }
+
+      .badge-dm {
+        color: var(--cyan);
+        background: var(--cyan-bg);
+        border: 1px solid rgba(57, 197, 207, 0.3);
+      }
+
+      .badge-grp {
+        color: var(--purple);
+        background: var(--purple-bg);
+        border: 1px solid rgba(163, 113, 247, 0.3);
+      }
+
+      .badge-ok {
+        color: var(--green);
+        background: var(--green-bg);
+        border: 1px solid rgba(63, 185, 80, 0.3);
+      }
+
+      .badge-score {
+        color: var(--green);
+        background: var(--green-bg);
+        border: 1px solid rgba(63, 185, 80, 0.3);
+      }
+
+      .badge-tag {
+        color: var(--muted);
+        background: var(--pill-bg);
+        border: 1px solid var(--border);
         font-weight: 500;
-        border-bottom-color: var(--accent);
       }
 
-      .item-list {
+      .count-pill {
+        font-family: var(--font-mono);
+        font-size: 11px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        background: var(--pill-bg);
+        color: var(--pill-fg);
+        border: 1px solid var(--border);
+        border-radius: 2px;
+        padding: 1px 6px;
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+
+      /* ── Todo rows with clickable [ ] / [x] ── */
+      .row-list {
         list-style: none;
         margin: 0;
         padding: 0;
       }
 
-      .item-row {
-        padding: 7px 0;
-        border-bottom: 1px solid var(--line);
+      .todo-row {
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+        padding: 11px 8px;
+        border-bottom: 1px solid var(--border);
+        min-width: 0;
       }
 
-      .item-row:last-child {
+      .todo-row:last-child {
         border-bottom: 0;
       }
 
-      .item-top {
-        display: flex;
-        align-items: baseline;
-        justify-content: space-between;
-        gap: 10px;
+      .todo-row:hover {
+        background: var(--pane-hover);
       }
 
-      .item-title {
-        font-size: 13px;
-        font-weight: 500;
+      .todo-check {
+        background: transparent;
+        border: 0;
+        padding: 0 2px;
+        font-family: var(--font-mono);
+        font-size: 12.5px;
+        font-weight: 700;
+        color: var(--muted);
+        cursor: pointer;
+        flex-shrink: 0;
+        line-height: 1.45;
+      }
+
+      .todo-check:hover:not(:disabled) {
+        color: var(--green);
+      }
+
+      .todo-check:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+
+      .todo-row.is-done .todo-check {
+        color: var(--green);
+      }
+
+      .todo-row.is-done .todo-title {
+        text-decoration: line-through;
+        color: var(--muted);
+      }
+
+      .todo-main {
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow-wrap: anywhere;
         word-break: break-word;
       }
 
-      .item-link {
-        color: var(--fg);
-      }
-
-      .item-link:hover {
-        color: var(--accent);
-        text-decoration: underline;
-      }
-
-      .item-meta {
+      .todo-id {
         font-family: var(--font-mono);
         font-size: 11.5px;
-        color: var(--muted-fg);
+        color: var(--muted);
+        margin-right: 8px;
+      }
+
+      .todo-title {
+        color: var(--fg);
+        font-size: 13.5px;
+      }
+
+      .todo-right {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-shrink: 0;
+      }
+
+      .due-mono {
+        font-family: var(--font-mono);
+        font-size: 11px;
+        color: var(--amber);
+        white-space: nowrap;
+      }
+
+      /* ── Telegram unread & post rows ── */
+      .sync-note {
+        font-family: var(--font-mono);
+        font-size: 11.5px;
+        color: var(--muted);
+        padding: 8px 10px;
+        background: var(--input-bg);
+        border: 1px solid var(--border);
+        border-radius: 2px;
+        margin-bottom: 14px;
+        overflow-wrap: anywhere;
+      }
+
+      .tg-item {
+        padding: 12px 8px;
+        border-bottom: 1px solid var(--border);
+        min-width: 0;
+      }
+
+      .tg-item:last-child {
+        border-bottom: 0;
+      }
+
+      .tg-item:hover {
+        background: var(--pane-hover);
+      }
+
+      .tg-row-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        min-width: 0;
+        margin-bottom: 6px;
+      }
+
+      .tg-title-wrap {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+        flex: 1 1 auto;
+      }
+
+      .tg-name {
+        font-weight: 600;
+        font-size: 13.5px;
+        color: var(--fg);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        min-width: 0;
+      }
+
+      .tg-chan {
+        font-family: var(--font-mono);
+        font-size: 12.5px;
+        font-weight: 600;
+        color: var(--accent);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        min-width: 0;
+      }
+
+      .tg-time {
+        font-family: var(--font-mono);
+        font-size: 11px;
+        color: var(--muted);
         white-space: nowrap;
         flex-shrink: 0;
       }
 
-      .item-meta-warn {
-        color: var(--warn);
+      .tg-text {
+        font-size: 13px;
+        line-height: 1.58;
+        color: var(--fg-body);
+        margin: 0;
+        overflow-wrap: anywhere;
+        word-break: break-word;
       }
 
-      .item-sub {
-        margin-top: 2px;
-        font-size: 12.5px;
-        color: var(--muted-fg);
-        word-break: break-word;
+      .tg-text.is-clamped {
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
+
+      .expand-btn {
+        background: transparent;
+        border: 0;
+        padding: 6px 0 0;
+        font-family: var(--font-mono);
+        font-size: 11px;
+        color: var(--muted);
+        cursor: pointer;
+      }
+
+      .expand-btn:hover {
+        color: var(--accent);
+      }
+
+      /* ── SWE Jobs sub-tabs & rows ── */
+      .sub-tabs {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-bottom: 12px;
+      }
+
+      .sub-tab {
+        background: var(--input-bg);
+        border: 1px solid var(--border);
+        border-radius: 2px;
+        padding: 6px 11px;
+        min-height: 32px;
+        font-family: var(--font-mono);
+        font-size: 11.5px;
+        color: var(--muted);
+        cursor: pointer;
+      }
+
+      .sub-tab.is-active {
+        color: var(--fg);
+        border-color: var(--accent);
+        background: var(--pane-head);
+      }
+
+      .job-row {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 14px;
+        padding: 12px 8px;
+        border-bottom: 1px solid var(--border);
+        min-width: 0;
+      }
+
+      .job-row:last-child {
+        border-bottom: 0;
+      }
+
+      .job-row:hover {
+        background: var(--pane-hover);
+      }
+
+      .job-main {
+        min-width: 0;
+        flex: 1 1 auto;
+        overflow-wrap: anywhere;
+      }
+
+      .job-title {
+        font-weight: 600;
+        font-size: 13.5px;
+        color: var(--fg);
+        margin-bottom: 4px;
       }
 
       .tag-row {
         display: flex;
         flex-wrap: wrap;
-        gap: 4px 8px;
-        margin-top: 3px;
-        font-family: var(--font-mono);
-        font-size: 11px;
-        color: var(--muted-fg);
-      }
-
-      .score-badge {
-        font-family: var(--font-mono);
-        font-size: 11.5px;
-        font-weight: 600;
-        color: var(--accent);
-        white-space: nowrap;
+        gap: 6px;
+        margin-top: 8px;
       }
 
       .reading-cols {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 18px 24px;
+        gap: 20px;
       }
 
-      .empty {
-        margin: 6px 0;
-        font-size: 12.5px;
-        color: var(--muted-fg);
-      }
-
-      .footnote {
-        margin-top: 10px;
-        font-family: var(--font-mono);
-        font-size: 11.5px;
-        color: var(--muted-fg);
-      }
-
-      footer {
-        border-top: 1px solid var(--line);
-        padding: 14px 0 24px;
+      .muted-line {
         font-family: var(--font-mono);
         font-size: 12px;
-        color: var(--muted-fg);
+        color: var(--muted);
+        margin: 6px 0;
+        overflow-wrap: anywhere;
       }
 
-      @media (max-width: 760px) {
-        .grid-2,
+      .tui-footer {
+        margin-top: 16px;
+        padding: 10px 14px;
+        background: var(--pane);
+        border: 1px solid var(--border);
+        border-radius: 3px;
+        font-family: var(--font-mono);
+        font-size: 11px;
+        color: var(--muted);
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+
+      /* ── Mobile-First Breakpoints (360px–430px strict fit) ── */
+      @media (max-width: 860px) {
+        .kpi-grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .kpi-cell:last-child {
+          grid-column: 1 / -1;
+        }
+
+        .tui-grid,
         .reading-cols {
           grid-template-columns: 1fr;
+        }
+      }
+
+      @media (max-width: 480px) {
+        .shell {
+          padding: 12px 10px 24px;
+        }
+
+        .tmux-bar {
+          padding: 10px 12px;
+        }
+
+        .pane-head {
+          padding: 9px 12px;
+        }
+
+        .pane-body {
+          padding: 12px;
+        }
+
+        .todo-row {
+          display: grid;
+          grid-template-columns: auto minmax(0, 1fr);
+          column-gap: 10px;
+          row-gap: 6px;
+        }
+
+        .todo-right {
+          grid-column: 2;
+          width: auto;
+          padding-left: 0;
+          margin-top: 0;
         }
       }
     </style>
   </head>
   <body>
-    <header class="topbar">
-      <div class="wrap topbar-inner">
-        <div class="brand">
-          <a href="#top" class="brand-name">GRAFF HQ</a>
-          <span id="live-status" class="live-meta">Loading snapshot…</span>
-        </div>
-        <div class="controls">
-          <button type="button" id="refresh-btn" class="btn">Refresh</button>
-          <a href="/docs" class="nav-link">Docs</a>
-          <button
-            type="button"
-            id="theme-toggle"
-            class="btn"
-            aria-label="Toggle color theme"
+    <div class="shell">
+      <header class="tmux-bar">
+        <div class="tmux-left">
+          <span class="brand">
+            <span class="live-dot" aria-hidden="true"></span>
+            GRAFF HQ
+          </span>
+          <span class="sync-meta" id="live-status"
+            >sync — · next — · loading</span
           >
-            Light / Dark
+        </div>
+        <div class="tmux-actions">
+          <button type="button" class="tui-btn" id="btn-refresh">
+            [Refresh]
+          </button>
+          <a href="/docs" class="tui-btn tui-btn-muted">[Docs]</a>
+          <button type="button" class="tui-btn" id="btn-theme">
+            [Theme: Dark]
           </button>
         </div>
-      </div>
-    </header>
+      </header>
 
-    <div class="wrap">
-      <div class="summary-strip" aria-label="Summary metrics">
-        <div class="metric">
-          <span class="metric-label">Open Todos / Due Today</span>
-          <span id="stat-todos" class="metric-val">—</span>
+      <section class="kpi-grid" aria-label="Status metrics">
+        <div class="kpi-cell">
+          <div class="kpi-label">Todos / Overdue</div>
+          <div class="kpi-val">
+            <span id="kpi-open">—</span>
+            <span class="kpi-sub" id="kpi-overdue">—</span>
+          </div>
         </div>
-        <div class="metric">
-          <span class="metric-label">Unread TG</span>
-          <span id="stat-tg" class="metric-val">—</span>
+        <div class="kpi-cell">
+          <div class="kpi-label">Unread TG</div>
+          <div class="kpi-val">
+            <span id="kpi-tg">—</span>
+            <span class="kpi-sub" id="kpi-tg-chats">— chats</span>
+          </div>
         </div>
-        <div class="metric">
-          <span class="metric-label">HH SWE Jobs</span>
-          <span id="stat-jobs" class="metric-val">—</span>
+        <div class="kpi-cell">
+          <div class="kpi-label">HH SWE Jobs</div>
+          <div class="kpi-val">
+            <span id="kpi-jobs">—</span>
+            <span class="kpi-sub" id="kpi-jobs-tg">+ — TG</span>
+          </div>
         </div>
-        <div class="metric">
-          <span class="metric-label">Important Emails</span>
-          <span id="stat-emails" class="metric-val">—</span>
+        <div class="kpi-cell">
+          <div class="kpi-label">Emails</div>
+          <div class="kpi-val">
+            <span id="kpi-emails">—</span>
+            <span class="kpi-sub">gmail</span>
+          </div>
         </div>
-        <div class="metric">
-          <span class="metric-label">Monthly AI Budget</span>
-          <span id="stat-budget" class="metric-val">—</span>
+        <div class="kpi-cell">
+          <div class="kpi-label">AI Budget (UTC mo)</div>
+          <div class="kpi-val">
+            <span id="kpi-budget-spent">$—</span>
+            <span class="kpi-sub" id="kpi-budget-cap">/ $—</span>
+          </div>
+          <div class="budget-track" aria-hidden="true">
+            <div class="budget-fill" id="kpi-budget-fill"></div>
+          </div>
         </div>
-      </div>
+      </section>
 
-      <nav class="jump-bar" aria-label="Section filter">
-        <button type="button" class="jump-btn is-active" data-section="all">
-          Overview
+      <nav class="tab-strip" aria-label="Dashboard views">
+        <button type="button" class="tab-item is-active" data-tab="all">
+          <span class="tab-idx">1</span>Overview
         </button>
-        <button type="button" class="jump-btn" data-section="todos">
-          Todos &amp; Ideas
+        <button type="button" class="tab-item" data-tab="todos">
+          <span class="tab-idx">2</span>Todos &amp; Ideas
         </button>
-        <button type="button" class="jump-btn" data-section="telegram">
-          Telegram
+        <button type="button" class="tab-item" data-tab="telegram">
+          <span class="tab-idx">3</span>Telegram
         </button>
-        <button type="button" class="jump-btn" data-section="jobs">
-          SWE Jobs
+        <button type="button" class="tab-item" data-tab="jobs">
+          <span class="tab-idx">4</span>SWE Jobs
         </button>
-        <button type="button" class="jump-btn" data-section="comms">
-          Emails &amp; X
+        <button type="button" class="tab-item" data-tab="comms">
+          <span class="tab-idx">5</span>Emails &amp; X
         </button>
-        <button type="button" class="jump-btn" data-section="reading">
-          Daily Reading
+        <button type="button" class="tab-item" data-tab="reading">
+          <span class="tab-idx">6</span>Daily Reading
         </button>
       </nav>
+
+      <div id="error-banner" class="error-banner" role="status" hidden></div>
+
+      <main class="tui-grid">
+        <!-- Pane 1: Todos, Reminders & Ideas -->
+        <section class="pane" data-group="todos">
+          <div class="pane-head">
+            <span class="pane-title">
+              <span class="pane-glyph">┌─</span>TODOS &amp; REMINDERS
+            </span>
+            <span class="pane-meta" id="todos-pane-meta">—</span>
+          </div>
+          <div class="pane-body">
+            <form class="cmd-form" id="add-todo-form">
+              <span class="cmd-prompt">&gt;</span>
+              <input
+                type="text"
+                class="cmd-input"
+                id="add-todo-input"
+                placeholder="add todo... (Enter to add)"
+                maxlength="300"
+                autocomplete="off"
+              />
+              <button type="submit" class="cmd-submit" id="add-todo-submit">
+                [↵]
+              </button>
+            </form>
+
+            <div class="subhead">
+              <span>Active Queue</span>
+              <span>tap [ ] to toggle</span>
+            </div>
+            <ul class="row-list" id="todo-list"></ul>
+
+            <div class="subhead">
+              <span>Upcoming Reminders</span>
+              <span id="reminders-meta">0 active</span>
+            </div>
+            <div id="reminders-panel"></div>
+
+            <div class="subhead">
+              <span>Ideas &amp; Notes</span>
+              <span id="obsidian-meta">obsidian: later</span>
+            </div>
+            <div id="ideas-panel"></div>
+          </div>
+        </section>
+
+        <!-- Pane 2: Telegram Pulse -->
+        <section class="pane" data-group="telegram">
+          <div class="pane-head">
+            <span class="pane-title">
+              <span class="pane-glyph">┌─</span>TELEGRAM PULSE
+            </span>
+            <span class="pane-meta" id="tg-meta">—</span>
+          </div>
+          <div class="pane-body" id="tg-body"></div>
+        </section>
+
+        <!-- Pane 3: Software Engineer Jobs (Sorted) -->
+        <section class="pane pane-full" data-group="jobs">
+          <div class="pane-head">
+            <span class="pane-title">
+              <span class="pane-glyph">┌─</span>SOFTWARE ENGINEER JOBS
+            </span>
+            <span class="pane-meta" id="jobs-meta">sorted by SWE score</span>
+          </div>
+          <div class="pane-body">
+            <div class="sub-tabs" role="tablist" aria-label="Job sources">
+              <button
+                type="button"
+                class="sub-tab is-active"
+                role="tab"
+                aria-selected="true"
+                data-jtab="hh"
+                id="jtab-hh"
+              >
+                [HH.uz Email (0)]
+              </button>
+              <button
+                type="button"
+                class="sub-tab"
+                role="tab"
+                aria-selected="false"
+                data-jtab="tg"
+                id="jtab-tg"
+              >
+                [Telegram SWE (0)]
+              </button>
+              <button
+                type="button"
+                class="sub-tab"
+                role="tab"
+                aria-selected="false"
+                data-jtab="tracked"
+                id="jtab-tracked"
+              >
+                [Tracked (0)]
+              </button>
+            </div>
+            <div id="jobs-note"></div>
+            <div id="jobs-panel"></div>
+          </div>
+        </section>
+
+        <!-- Pane 4: Important Emails -->
+        <section class="pane" data-group="comms">
+          <div class="pane-head">
+            <span class="pane-title">
+              <span class="pane-glyph">┌─</span>IMPORTANT EMAILS
+            </span>
+            <span class="pane-meta" id="emails-meta">—</span>
+          </div>
+          <div class="pane-body" id="emails-body"></div>
+        </section>
+
+        <!-- Pane 5: X.com AI & Tech -->
+        <section class="pane" data-group="comms">
+          <div class="pane-head">
+            <span class="pane-title">
+              <span class="pane-glyph">┌─</span>X.COM AI &amp; TECH
+            </span>
+            <span class="pane-meta" id="x-meta">—</span>
+          </div>
+          <div class="pane-body" id="x-body"></div>
+        </section>
+
+        <!-- Pane 6: Daily Reading -->
+        <section class="pane pane-full" data-group="reading">
+          <div class="pane-head">
+            <span class="pane-title">
+              <span class="pane-glyph">┌─</span>DAILY READING · TECH &amp; LIFE
+            </span>
+            <span class="pane-meta" id="reading-meta">—</span>
+          </div>
+          <div class="pane-body">
+            <div class="reading-cols" id="reading-body"></div>
+          </div>
+        </section>
+      </main>
+
+      <footer class="tui-footer">
+        <span>GRAFF HQ · local TUI · loopback-only</span>
+        <span>
+          [1-6] switch tab · <a href="/docs">/docs</a> ·
+          <a href="/health">/health</a> · <a href="/ready">/ready</a>
+        </span>
+      </footer>
     </div>
-
-    <main id="top" class="wrap">
-      <p id="error-banner" class="status-banner" hidden></p>
-
-      <div class="grid-2">
-        <section id="sec-todos" class="panel" data-group="todos">
-          <div class="panel-head">
-            <h2>Todos, Reminders &amp; Ideas</h2>
-            <span id="todos-meta" class="panel-note">Live</span>
-          </div>
-          <div id="todos-body"></div>
-          <div id="obsidian-note" class="footnote"></div>
-        </section>
-
-        <section id="sec-telegram" class="panel" data-group="telegram">
-          <div class="panel-head">
-            <h2>Telegram Pulse (Hourly)</h2>
-            <span id="tg-meta" class="panel-note"></span>
-          </div>
-          <div id="tg-body"></div>
-        </section>
-
-        <section id="sec-jobs" class="panel panel-full" data-group="jobs">
-          <div class="panel-head">
-            <h2>Software Engineer Jobs (Sorted)</h2>
-            <span id="jobs-meta" class="panel-note"></span>
-          </div>
-          <div class="tabs" role="tablist" aria-label="Job sources">
-            <button
-              type="button"
-              class="tab-btn is-active"
-              role="tab"
-              aria-selected="true"
-              data-job-tab="hh"
-            >
-              HH.uz Email Jobs
-            </button>
-            <button
-              type="button"
-              class="tab-btn"
-              role="tab"
-              aria-selected="false"
-              data-job-tab="tg"
-            >
-              Telegram SWE Jobs
-            </button>
-            <button
-              type="button"
-              class="tab-btn"
-              role="tab"
-              aria-selected="false"
-              data-job-tab="tracked"
-            >
-              Tracked
-            </button>
-          </div>
-          <div id="jobs-body"></div>
-        </section>
-
-        <section id="sec-emails" class="panel" data-group="comms">
-          <div class="panel-head">
-            <h2>Important Emails (Gmail)</h2>
-            <span id="emails-meta" class="panel-note"></span>
-          </div>
-          <div id="emails-body"></div>
-        </section>
-
-        <section id="sec-xnews" class="panel" data-group="comms">
-          <div class="panel-head">
-            <h2>X.com AI &amp; Tech News</h2>
-            <span id="x-meta" class="panel-note"></span>
-          </div>
-          <div id="x-body"></div>
-        </section>
-
-        <section id="sec-reading" class="panel panel-full" data-group="reading">
-          <div class="panel-head">
-            <h2>Daily Reading — Tech &amp; Life (1&times;/day)</h2>
-            <span id="reading-meta" class="panel-note"></span>
-          </div>
-          <div id="reading-body" class="reading-cols"></div>
-        </section>
-      </div>
-    </main>
-
-    <footer>
-      <div class="wrap">
-        GRAFF HQ · Live hourly snapshot · <a href="/docs">/docs</a> ·
-        <a href="/health">/health</a> · <a href="/ready">/ready</a>
-      </div>
-    </footer>
 
     <script>
       (() => {
+        const THEME_KEY = 'graff_hq_theme';
         const root = document.documentElement;
-        const themeBtn = document.getElementById('theme-toggle');
-        const refreshBtn = document.getElementById('refresh-btn');
+        const themeBtn = document.getElementById('btn-theme');
+        const refreshBtn = document.getElementById('btn-refresh');
         const liveStatus = document.getElementById('live-status');
         const errorBanner = document.getElementById('error-banner');
+        const addTodoForm = document.getElementById('add-todo-form');
+        const addTodoInput = document.getElementById('add-todo-input');
+        const addTodoSubmit = document.getElementById('add-todo-submit');
 
-        function currentTheme() {
-          const explicit = root.getAttribute('data-theme');
-          if (explicit === 'light' || explicit === 'dark') return explicit;
-          return window.matchMedia &&
-            window.matchMedia('(prefers-color-scheme: dark)').matches
-            ? 'dark'
-            : 'light';
+        function readStoredTheme() {
+          try {
+            const saved = window.localStorage.getItem(THEME_KEY);
+            return saved === 'dark' || saved === 'light' ? saved : 'light';
+          } catch {
+            return 'light';
+          }
         }
+
+        function saveTheme(theme) {
+          try {
+            window.localStorage.setItem(THEME_KEY, theme);
+          } catch {
+            // Ignore storage blocks
+          }
+        }
+
+        function syncThemeLabel() {
+          const isDark = root.getAttribute('data-theme') === 'dark';
+          if (themeBtn) {
+            themeBtn.textContent = isDark ? '[Theme: Light]' : '[Theme: Dark]';
+          }
+        }
+
+        root.setAttribute('data-theme', readStoredTheme());
+        syncThemeLabel();
 
         if (themeBtn) {
           themeBtn.addEventListener('click', () => {
-            const next = currentTheme() === 'dark' ? 'light' : 'dark';
+            const next =
+              root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
             root.setAttribute('data-theme', next);
+            saveTheme(next);
+            syncThemeLabel();
           });
         }
 
@@ -638,26 +1170,35 @@
 
         let latestData = null;
         let activeJobTab = 'hh';
-        let activeSection = 'all';
+        let activeTab = 'all';
 
         function el(tag, className, text) {
           const node = document.createElement(tag);
           if (className) node.className = className;
-          if (text !== undefined && text !== null)
+          if (text !== undefined && text !== null) {
             node.textContent = String(text);
+          }
           return node;
         }
 
-        function safeHref(url) {
+        function safeHttpsHref(url) {
           if (typeof url !== 'string') return null;
           try {
             const parsed = new URL(url);
-            return parsed.protocol === 'https:' || parsed.protocol === 'http:'
-              ? parsed.href
-              : null;
+            return parsed.protocol === 'https:' ? parsed.href : null;
           } catch {
             return null;
           }
+        }
+
+        function showError(msg) {
+          errorBanner.hidden = false;
+          errorBanner.textContent = msg;
+        }
+
+        function clearError() {
+          errorBanner.hidden = true;
+          errorBanner.textContent = '';
         }
 
         function fmtClock(iso, tz) {
@@ -696,135 +1237,314 @@
           }
         }
 
-        function renderEmpty(container, text) {
-          container.replaceChildren(el('p', 'empty', text));
+        function fmtDateShort(iso, tz) {
+          if (!iso) return '';
+          const d = new Date(iso);
+          if (Number.isNaN(d.getTime())) return '';
+          try {
+            return new Intl.DateTimeFormat('en-CA', {
+              month: '2-digit',
+              day: '2-digit',
+              timeZone: tz || undefined,
+            }).format(d);
+          } catch {
+            return d.toISOString().slice(5, 10);
+          }
         }
 
-        function renderTodos(data) {
-          const container = document.getElementById('todos-body');
-          const meta = document.getElementById('todos-meta');
-          const obs = document.getElementById('obsidian-note');
+        function makeClampableText(text, threshold) {
+          const wrap = document.createDocumentFragment();
+          const needsExpand = text.length > (threshold || 105);
+          const p = el(
+            'p',
+            needsExpand ? 'tg-text is-clamped' : 'tg-text',
+            text,
+          );
+          wrap.appendChild(p);
+          if (needsExpand) {
+            const btn = el('button', 'expand-btn', '[+ expand]');
+            btn.type = 'button';
+            btn.addEventListener('click', () => {
+              const collapsed = p.classList.toggle('is-clamped');
+              btn.textContent = collapsed ? '[+ expand]' : '[- collapse]';
+            });
+            wrap.appendChild(btn);
+          }
+          return wrap;
+        }
+
+        function makeSubhead(title, rightText) {
+          const div = el('div', 'subhead');
+          div.append(el('span', '', title), el('span', '', rightText || ''));
+          return div;
+        }
+
+        async function toggleTodoByNumber(num, btn) {
+          if (btn) btn.disabled = true;
+          try {
+            const res = await fetch(
+              `/api/dashboard/todos/${encodeURIComponent(String(num))}/toggle${tokenSuffix}`,
+              {
+                method: 'POST',
+                cache: 'no-store',
+              },
+            );
+            if (!res.ok) {
+              let detail = `HTTP ${res.status}`;
+              try {
+                const errJson = await res.json();
+                if (errJson && errJson.message) {
+                  detail = Array.isArray(errJson.message)
+                    ? errJson.message.join(', ')
+                    : String(errJson.message);
+                }
+              } catch {
+                // Ignore JSON parse failure
+              }
+              throw new Error(detail);
+            }
+            const data = await res.json();
+            clearError();
+            renderAll(data);
+          } catch (err) {
+            showError(
+              `Could not toggle todo #${num} (${err && err.message ? err.message : 'request failed'}).`,
+            );
+            if (btn) btn.disabled = false;
+          }
+        }
+
+        function renderKpis(data) {
           const todos = data.todos || {
             overdue: [],
             today: [],
             upcoming: [],
             noDeadline: [],
+            doneToday: [],
+            openCount: 0,
             doneTodayCount: 0,
           };
-          const reminders = data.reminders || [];
-          const ideas = data.ideas || [];
-          const openTotal =
-            todos.overdue.length +
-            todos.today.length +
-            todos.upcoming.length +
-            todos.noDeadline.length;
+          const openCount =
+            typeof todos.openCount === 'number'
+              ? todos.openCount
+              : todos.overdue.length +
+                todos.today.length +
+                todos.upcoming.length +
+                todos.noDeadline.length;
+          const overdueCount = todos.overdue.length;
+          const todayCount = todos.today.length;
 
-          meta.textContent = `${openTotal} open · ${todos.doneTodayCount} done today`;
-          obs.textContent = data.obsidian
-            ? data.obsidian.connected
-              ? 'Obsidian: connected (one-way export)'
-              : 'Obsidian: connect later'
-            : '';
-
-          const frag = document.createDocumentFragment();
-          const pushTaskGroup = (label, list, warn) => {
-            if (!list.length) return;
-            frag.appendChild(el('div', 'subhead', label));
-            const ul = el('ul', 'item-list');
-            for (const item of list.slice(0, 8)) {
-              const li = el('li', 'item-row');
-              const top = el('div', 'item-top');
-              top.appendChild(
-                el('span', 'item-title', `#${item.number} ${item.title}`),
-              );
-              if (item.formattedDue) {
-                top.appendChild(
-                  el(
-                    'span',
-                    warn ? 'item-meta item-meta-warn' : 'item-meta',
-                    item.formattedDue,
-                  ),
-                );
-              }
-              li.appendChild(top);
-              ul.appendChild(li);
-            }
-            frag.appendChild(ul);
-          };
-
-          if (openTotal === 0) {
-            frag.appendChild(
-              el('p', 'empty', 'No open todos. Use /addtask in Telegram.'),
-            );
+          document.getElementById('kpi-open').textContent = String(openCount);
+          const kpiOverdue = document.getElementById('kpi-overdue');
+          if (overdueCount > 0) {
+            kpiOverdue.classList.add('kpi-warn');
+            kpiOverdue.textContent = `${overdueCount} overdue`;
           } else {
-            pushTaskGroup('Overdue', todos.overdue, true);
-            pushTaskGroup('Due Today', todos.today, false);
-            pushTaskGroup('Upcoming & Open', [
-              ...todos.upcoming,
-              ...todos.noDeadline,
-            ]);
+            kpiOverdue.classList.remove('kpi-warn');
+            kpiOverdue.textContent = `${todayCount} due today`;
           }
 
-          frag.appendChild(el('div', 'subhead', 'Upcoming Reminders'));
-          if (!reminders.length) {
-            frag.appendChild(el('p', 'empty', 'No scheduled reminders.'));
-          } else {
-            const ul = el('ul', 'item-list');
-            for (const rem of reminders.slice(0, 6)) {
-              const li = el('li', 'item-row');
-              const top = el('div', 'item-top');
-              top.appendChild(
-                el('span', 'item-title', `#${rem.number} ${rem.message}`),
-              );
-              const when = fmtDateTime(rem.dueAt, data.timezone);
-              top.appendChild(
-                el(
-                  'span',
-                  'item-meta',
-                  rem.recurrence
-                    ? `${when} · ${rem.recurrence.toLowerCase()}`
-                    : when,
-                ),
-              );
-              li.appendChild(top);
-              ul.appendChild(li);
-            }
-            frag.appendChild(ul);
-          }
+          const dialogs = data.telegram?.unreadDialogs || [];
+          const totalUnread = dialogs.reduce(
+            (sum, d) => sum + (Number(d.unreadCount) || 0),
+            0,
+          );
+          document.getElementById('kpi-tg').textContent =
+            totalUnread.toLocaleString('en-US');
+          document.getElementById('kpi-tg-chats').textContent =
+            `${dialogs.length} chats`;
 
-          frag.appendChild(el('div', 'subhead', 'Recent Ideas & Notes'));
-          if (!ideas.length) {
-            frag.appendChild(
-              el('p', 'empty', 'No saved notes yet. Use /note in Telegram.'),
-            );
-          } else {
-            const ul = el('ul', 'item-list');
-            for (const idea of ideas.slice(0, 6)) {
-              const li = el('li', 'item-row');
-              const top = el('div', 'item-top');
-              top.appendChild(
-                el('span', 'item-title', `#${idea.number} ${idea.title}`),
-              );
-              top.appendChild(
-                el(
-                  'span',
-                  'item-meta',
-                  fmtDateTime(idea.createdAt, data.timezone),
-                ),
-              );
-              li.appendChild(top);
-              if (idea.excerpt && idea.excerpt !== idea.title) {
-                li.appendChild(el('div', 'item-sub', idea.excerpt));
-              }
-              ul.appendChild(li);
-            }
-            frag.appendChild(ul);
-          }
+          const hhCount = (data.jobs?.hhJobs || []).length;
+          const tgJobCount = (data.jobs?.telegramJobs || []).length;
+          document.getElementById('kpi-jobs').textContent = String(hhCount);
+          document.getElementById('kpi-jobs-tg').textContent =
+            `+ ${tgJobCount} TG`;
 
-          container.replaceChildren(frag);
+          const emailCount = (data.emails?.items || []).length;
+          document.getElementById('kpi-emails').textContent =
+            String(emailCount);
+
+          const b = data.budget || { spentUsd: 0, limitUsd: 10 };
+          const spent = Number(b.spentUsd) || 0;
+          const cap = Number(b.limitUsd) || 0;
+          document.getElementById('kpi-budget-spent').textContent =
+            `$${spent.toFixed(2)}`;
+          document.getElementById('kpi-budget-cap').textContent =
+            `/ $${cap.toFixed(2)}`;
+
+          const pct =
+            cap > 0 ? Math.min(100, Math.max(0, (spent / cap) * 100)) : 0;
+          const fill = document.getElementById('kpi-budget-fill');
+          fill.style.width = `${pct.toFixed(1)}%`;
+          if (pct >= 100) {
+            fill.style.background = 'var(--red)';
+          } else if (pct >= 80) {
+            fill.style.background = 'var(--amber)';
+          } else {
+            fill.style.background = 'var(--green)';
+          }
         }
 
-        function renderTelegram(data) {
+        function renderTodosPane(data) {
+          const todoList = document.getElementById('todo-list');
+          const todosMeta = document.getElementById('todos-pane-meta');
+          const remindersMeta = document.getElementById('reminders-meta');
+          const remindersPanel = document.getElementById('reminders-panel');
+          const obsidianMeta = document.getElementById('obsidian-meta');
+          const ideasPanel = document.getElementById('ideas-panel');
+
+          const todos = data.todos || {
+            overdue: [],
+            today: [],
+            upcoming: [],
+            noDeadline: [],
+            doneToday: [],
+            openCount: 0,
+            doneTodayCount: 0,
+          };
+          const openCount =
+            typeof todos.openCount === 'number'
+              ? todos.openCount
+              : todos.overdue.length +
+                todos.today.length +
+                todos.upcoming.length +
+                todos.noDeadline.length;
+          const overdueCount = todos.overdue.length;
+          const doneCount = Number(todos.doneTodayCount) || 0;
+
+          todosMeta.textContent =
+            doneCount > 0
+              ? `${openCount} open · ${overdueCount} overdue · ${doneCount} done`
+              : `${openCount} open · ${overdueCount} overdue`;
+
+          const rows = [
+            ...todos.overdue.map((t) => ({ ...t, overdue: true, done: false })),
+            ...todos.today.map((t) => ({ ...t, overdue: false, done: false })),
+            ...todos.upcoming.map((t) => ({
+              ...t,
+              overdue: false,
+              done: false,
+            })),
+            ...todos.noDeadline.map((t) => ({
+              ...t,
+              overdue: false,
+              done: false,
+            })),
+            ...(todos.doneToday || []).map((t) => ({
+              number: t.number,
+              title: t.title,
+              formattedDue: 'done today',
+              overdue: false,
+              done: true,
+            })),
+          ];
+
+          if (!rows.length) {
+            const emptyLi = el(
+              'li',
+              'muted-line',
+              'No open todos. Type above or use /addtask in Telegram.',
+            );
+            todoList.replaceChildren(emptyLi);
+          } else {
+            const frag = document.createDocumentFragment();
+            for (const t of rows) {
+              const li = el('li', t.done ? 'todo-row is-done' : 'todo-row');
+
+              const chk = el('button', 'todo-check', t.done ? '[x]' : '[ ]');
+              chk.type = 'button';
+              chk.setAttribute('aria-label', `Toggle todo #${t.number}`);
+              chk.addEventListener('click', () => {
+                toggleTodoByNumber(t.number, chk);
+              });
+
+              const main = el('div', 'todo-main');
+              const idSpan = el('span', 'todo-id', `#${t.number}`);
+              const titleSpan = el('span', 'todo-title', t.title);
+              main.append(idSpan, titleSpan);
+
+              li.append(chk, main);
+
+              if ((t.overdue && !t.done) || t.formattedDue) {
+                const right = el('div', 'todo-right');
+                if (t.overdue && !t.done) {
+                  right.append(el('span', 'badge badge-overdue', '[OVERDUE]'));
+                }
+                if (t.formattedDue) {
+                  right.append(el('span', 'due-mono', t.formattedDue));
+                }
+                li.append(right);
+              }
+
+              frag.appendChild(li);
+            }
+            todoList.replaceChildren(frag);
+          }
+
+          const reminders = data.reminders || [];
+          remindersMeta.textContent = `${reminders.length} active`;
+          if (!reminders.length) {
+            remindersPanel.replaceChildren(
+              el('p', 'muted-line', 'No scheduled reminders.'),
+            );
+          } else {
+            const rFrag = document.createDocumentFragment();
+            for (const rem of reminders.slice(0, 6)) {
+              const item = el('div', 'tg-item');
+              const head = el('div', 'tg-row-head');
+              head.append(
+                el('span', 'tg-name', `#${rem.number} ${rem.message}`),
+                el('span', 'tg-time', fmtDateTime(rem.dueAt, data.timezone)),
+              );
+              const sub = el(
+                'p',
+                'muted-line',
+                rem.recurrence
+                  ? `recurring · ${rem.recurrence.toLowerCase()} · ${data.timezone}`
+                  : `one-off · ${data.timezone}`,
+              );
+              item.append(head, sub);
+              rFrag.appendChild(item);
+            }
+            remindersPanel.replaceChildren(rFrag);
+          }
+
+          obsidianMeta.textContent = data.obsidian?.connected
+            ? 'obsidian: connected'
+            : 'obsidian: later';
+          const ideas = data.ideas || [];
+          if (!ideas.length) {
+            ideasPanel.replaceChildren(
+              el(
+                'p',
+                'muted-line',
+                'No saved notes yet. Use /note in Telegram.',
+              ),
+            );
+          } else {
+            const iFrag = document.createDocumentFragment();
+            for (const idea of ideas.slice(0, 6)) {
+              const item = el('div', 'tg-item');
+              const head = el('div', 'tg-row-head');
+              head.append(
+                el('span', 'tg-name', `#${idea.number} ${idea.title}`),
+                el(
+                  'span',
+                  'tg-time',
+                  fmtDateShort(idea.createdAt, data.timezone),
+                ),
+              );
+              item.appendChild(head);
+              if (idea.excerpt && idea.excerpt !== idea.title) {
+                item.appendChild(makeClampableText(idea.excerpt, 100));
+              }
+              iFrag.appendChild(item);
+            }
+            ideasPanel.replaceChildren(iFrag);
+          }
+        }
+
+        function renderTelegramPane(data) {
           const container = document.getElementById('tg-body');
           const meta = document.getElementById('tg-meta');
           const tg = data.telegram || {
@@ -833,75 +1553,88 @@
             unreadDialogs: [],
             posts: [],
           };
-          meta.textContent = tg.status;
+          const posts = tg.posts || [];
+          const dialogs = tg.unreadDialogs || [];
+          meta.textContent = `${posts.length} posts · ${tg.status}`;
 
           const frag = document.createDocumentFragment();
           if (tg.note) {
-            frag.appendChild(el('p', 'empty', tg.note));
+            frag.appendChild(el('div', 'sync-note', tg.note));
           }
 
-          frag.appendChild(el('div', 'subhead', 'Unread DMs & Groups'));
-          if (!tg.unreadDialogs || !tg.unreadDialogs.length) {
-            frag.appendChild(el('p', 'empty', 'No unread dialogs reported.'));
+          frag.appendChild(makeSubhead('Unread DMs & Groups', 'read-only'));
+          if (!dialogs.length) {
+            frag.appendChild(
+              el('p', 'muted-line', 'No unread dialogs reported.'),
+            );
           } else {
-            const ul = el('ul', 'item-list');
-            for (const d of tg.unreadDialogs) {
-              const li = el('li', 'item-row');
-              const top = el('div', 'item-top');
-              const badge = d.kind === 'group' ? '[group] ' : '[dm] ';
-              top.appendChild(el('span', 'item-title', `${badge}${d.title}`));
-              top.appendChild(
-                el('span', 'item-meta', `${d.unreadCount} unread`),
+            for (const d of dialogs) {
+              const item = el('div', 'tg-item');
+              const head = el('div', 'tg-row-head');
+              const titleWrap = el('span', 'tg-title-wrap');
+              const isGrp = d.kind === 'group';
+              titleWrap.append(
+                el(
+                  'span',
+                  isGrp ? 'badge badge-grp' : 'badge badge-dm',
+                  isGrp ? '[GRP]' : '[DM]',
+                ),
+                el('span', 'tg-name', d.title),
               );
-              li.appendChild(top);
+              const pill = el(
+                'span',
+                'count-pill',
+                Number(d.unreadCount || 0).toLocaleString('en-US'),
+              );
+              head.append(titleWrap, pill);
+              item.appendChild(head);
               if (d.lastPreview) {
-                li.appendChild(el('div', 'item-sub', d.lastPreview));
+                item.appendChild(makeClampableText(d.lastPreview, 95));
               }
-              ul.appendChild(li);
+              frag.appendChild(item);
             }
-            frag.appendChild(ul);
           }
 
-          frag.appendChild(el('div', 'subhead', 'Channel Posts'));
-          if (!tg.posts || !tg.posts.length) {
-            frag.appendChild(el('p', 'empty', 'No synced channel posts yet.'));
+          frag.appendChild(
+            makeSubhead('Channel Posts (Hourly)', 'tap post to expand'),
+          );
+          if (!posts.length) {
+            frag.appendChild(
+              el('p', 'muted-line', 'No synced channel posts yet.'),
+            );
           } else {
-            const ul = el('ul', 'item-list');
-            for (const post of tg.posts.slice(0, 12)) {
-              const li = el('li', 'item-row');
-              const top = el('div', 'item-top');
-              const href = safeHref(post.url);
+            for (const post of posts.slice(0, 12)) {
+              const item = el('div', 'tg-item');
+              const head = el('div', 'tg-row-head');
+              const href = safeHttpsHref(post.url);
               if (href) {
-                const a = el('a', 'item-title item-link', `@${post.channel}`);
+                const a = el('a', 'tg-chan', `@${post.channel}`);
                 a.href = href;
                 a.target = '_blank';
                 a.rel = 'noopener noreferrer';
-                top.appendChild(a);
+                head.appendChild(a);
               } else {
-                top.appendChild(el('span', 'item-title', `@${post.channel}`));
+                head.appendChild(el('span', 'tg-chan', `@${post.channel}`));
               }
-              top.appendChild(
+              head.appendChild(
                 el(
                   'span',
-                  'item-meta',
+                  'tg-time',
                   fmtDateTime(post.publishedAt, data.timezone),
                 ),
               );
-              li.appendChild(top);
+              item.appendChild(head);
               if (post.excerpt) {
-                li.appendChild(el('div', 'item-sub', post.excerpt));
+                item.appendChild(makeClampableText(post.excerpt, 110));
               }
-              ul.appendChild(li);
+              frag.appendChild(item);
             }
-            frag.appendChild(ul);
           }
 
           container.replaceChildren(frag);
         }
 
-        function renderJobs(data) {
-          const container = document.getElementById('jobs-body');
-          const meta = document.getElementById('jobs-meta');
+        function renderJobsPane(data) {
           const jobs = data.jobs || {
             status: 'setup_needed',
             note: '',
@@ -909,128 +1642,158 @@
             telegramJobs: [],
             trackedJobs: [],
           };
-          meta.textContent = `${jobs.hhJobs.length} HH · ${jobs.telegramJobs.length} TG`;
+          const hhJobs = jobs.hhJobs || [];
+          const tgJobs = jobs.telegramJobs || [];
+          const trackedJobs = jobs.trackedJobs || [];
 
-          const frag = document.createDocumentFragment();
-          if (jobs.note) {
-            frag.appendChild(el('p', 'empty', jobs.note));
+          document.getElementById('jobs-meta').textContent =
+            `${hhJobs.length} HH · ${tgJobs.length} TG · sorted`;
+          document.getElementById('jtab-hh').textContent =
+            `[HH.uz Email (${hhJobs.length})]`;
+          document.getElementById('jtab-tg').textContent =
+            `[Telegram SWE (${tgJobs.length})]`;
+          document.getElementById('jtab-tracked').textContent =
+            `[Tracked (${trackedJobs.length})]`;
+
+          const noteEl = document.getElementById('jobs-note');
+          if (
+            jobs.note &&
+            (jobs.status !== 'ready' ||
+              (activeJobTab === 'hh' && !hhJobs.length))
+          ) {
+            noteEl.replaceChildren(el('div', 'sync-note', jobs.note));
+          } else {
+            noteEl.replaceChildren();
           }
 
+          const panel = document.getElementById('jobs-panel');
+          const frag = document.createDocumentFragment();
+
           if (activeJobTab === 'hh') {
-            if (!jobs.hhJobs.length) {
-              frag.appendChild(el('p', 'empty', 'No HH email vacancies yet.'));
-            } else {
-              const ul = el('ul', 'item-list');
-              for (const job of jobs.hhJobs) {
-                const li = el('li', 'item-row');
-                const top = el('div', 'item-top');
-                const href = safeHref(job.url);
-                if (href) {
-                  const a = el('a', 'item-title item-link', job.title);
-                  a.href = href;
-                  a.target = '_blank';
-                  a.rel = 'noopener noreferrer';
-                  top.appendChild(a);
-                } else {
-                  top.appendChild(el('span', 'item-title', job.title));
-                }
-                top.appendChild(
-                  el('span', 'score-badge', `score ${job.score}`),
-                );
-                li.appendChild(top);
-                const tags = el('div', 'tag-row');
-                tags.appendChild(
-                  el('span', '', fmtDateTime(job.foundAt, data.timezone)),
-                );
-                for (const tag of job.tags || []) {
-                  tags.appendChild(el('span', '', `#${tag}`));
-                }
-                li.appendChild(tags);
-                ul.appendChild(li);
-              }
-              frag.appendChild(ul);
-            }
-          } else if (activeJobTab === 'tg') {
-            if (!jobs.telegramJobs.length) {
+            if (!hhJobs.length) {
               frag.appendChild(
-                el('p', 'empty', 'No Telegram SWE job posts found yet.'),
+                el('p', 'muted-line', 'No HH email vacancies yet.'),
               );
             } else {
-              const ul = el('ul', 'item-list');
-              for (const job of jobs.telegramJobs) {
-                const li = el('li', 'item-row');
-                const top = el('div', 'item-top');
-                const href = safeHref(job.url);
+              for (const j of hhJobs) {
+                const row = el('div', 'job-row');
+                const main = el('div', 'job-main');
+                const titleWrap = el('div', 'job-title');
+                const href = safeHttpsHref(j.url);
                 if (href) {
-                  const a = el(
-                    'a',
-                    'item-title item-link',
-                    `@${job.channel} — ${job.excerpt.slice(0, 90)}`,
-                  );
+                  const a = el('a', '', j.title);
                   a.href = href;
                   a.target = '_blank';
                   a.rel = 'noopener noreferrer';
-                  top.appendChild(a);
+                  titleWrap.appendChild(a);
                 } else {
-                  top.appendChild(el('span', 'item-title', `@${job.channel}`));
+                  titleWrap.textContent = j.title;
                 }
-                top.appendChild(
-                  el('span', 'score-badge', `score ${job.score}`),
+                const meta = el(
+                  'div',
+                  'muted-line',
+                  `hh.uz · ${fmtDateTime(j.foundAt, data.timezone)}`,
                 );
-                li.appendChild(top);
-                li.appendChild(el('div', 'item-sub', job.excerpt));
-                const tags = el('div', 'tag-row');
-                tags.appendChild(
-                  el('span', '', fmtDateTime(job.publishedAt, data.timezone)),
-                );
-                for (const tag of job.tags || []) {
-                  tags.appendChild(el('span', '', `#${tag}`));
+                main.append(titleWrap, meta);
+                if (j.tags && j.tags.length) {
+                  const tags = el('div', 'tag-row');
+                  for (const tag of j.tags) {
+                    tags.appendChild(el('span', 'badge badge-tag', tag));
+                  }
+                  main.appendChild(tags);
                 }
-                li.appendChild(tags);
-                ul.appendChild(li);
+                const score = el('span', 'badge badge-score', `${j.score}%`);
+                row.append(main, score);
+                frag.appendChild(row);
               }
-              frag.appendChild(ul);
+            }
+          } else if (activeJobTab === 'tg') {
+            if (!tgJobs.length) {
+              frag.appendChild(
+                el('p', 'muted-line', 'No Telegram SWE job posts found yet.'),
+              );
+            } else {
+              for (const j of tgJobs) {
+                const row = el('div', 'job-row');
+                const main = el('div', 'job-main');
+                const titleWrap = el('div', 'job-title');
+                const headline = `@${j.channel} — ${j.excerpt.slice(0, 90)}`;
+                const href = safeHttpsHref(j.url);
+                if (href) {
+                  const a = el('a', '', headline);
+                  a.href = href;
+                  a.target = '_blank';
+                  a.rel = 'noopener noreferrer';
+                  titleWrap.appendChild(a);
+                } else {
+                  titleWrap.textContent = headline;
+                }
+                const meta = el(
+                  'div',
+                  'muted-line',
+                  `t.me/${j.channel} · ${fmtDateTime(j.publishedAt, data.timezone)}`,
+                );
+                main.append(titleWrap, meta);
+                if (j.excerpt && j.excerpt.length > 90) {
+                  main.appendChild(makeClampableText(j.excerpt, 120));
+                }
+                if (j.tags && j.tags.length) {
+                  const tags = el('div', 'tag-row');
+                  for (const tag of j.tags) {
+                    tags.appendChild(el('span', 'badge badge-tag', tag));
+                  }
+                  main.appendChild(tags);
+                }
+                const score = el('span', 'badge badge-score', `${j.score}%`);
+                row.append(main, score);
+                frag.appendChild(row);
+              }
             }
           } else {
-            if (!jobs.trackedJobs.length) {
+            if (!trackedJobs.length) {
               frag.appendChild(
                 el(
                   'p',
-                  'empty',
-                  'No tracked jobs yet. Use /jobsave <hh-url> in Telegram.',
+                  'muted-line',
+                  'No tracked jobs yet · use /jobsave <hh-url> in Telegram.',
                 ),
               );
             } else {
-              const ul = el('ul', 'item-list');
-              for (const job of jobs.trackedJobs) {
-                const li = el('li', 'item-row');
-                const top = el('div', 'item-top');
-                const href = safeHref(job.sourceUrl);
-                const label = `#${job.number} Vacancy ${job.vacancyId}`;
+              for (const j of trackedJobs) {
+                const row = el('div', 'job-row');
+                const main = el('div', 'job-main');
+                const titleWrap = el('div', 'job-title');
+                const label = `#${j.number} Vacancy ${j.vacancyId}`;
+                const href = safeHttpsHref(j.sourceUrl);
                 if (href) {
-                  const a = el('a', 'item-title item-link', label);
+                  const a = el('a', '', label);
                   a.href = href;
                   a.target = '_blank';
                   a.rel = 'noopener noreferrer';
-                  top.appendChild(a);
+                  titleWrap.appendChild(a);
                 } else {
-                  top.appendChild(el('span', 'item-title', label));
+                  titleWrap.textContent = label;
                 }
-                top.appendChild(el('span', 'item-meta', job.status));
-                li.appendChild(top);
-                if (job.note) {
-                  li.appendChild(el('div', 'item-sub', job.note));
+                const meta = el(
+                  'div',
+                  'muted-line',
+                  `updated ${fmtDateTime(j.updatedAt, data.timezone)}`,
+                );
+                main.append(titleWrap, meta);
+                if (j.note) {
+                  main.appendChild(el('p', 'tg-text', j.note));
                 }
-                ul.appendChild(li);
+                const statusBadge = el('span', 'badge badge-tag', j.status);
+                row.append(main, statusBadge);
+                frag.appendChild(row);
               }
-              frag.appendChild(ul);
             }
           }
 
-          container.replaceChildren(frag);
+          panel.replaceChildren(frag);
         }
 
-        function renderEmails(data) {
+        function renderEmailsPane(data) {
           const container = document.getElementById('emails-body');
           const meta = document.getElementById('emails-meta');
           const emails = data.emails || {
@@ -1038,52 +1801,64 @@
             note: '',
             items: [],
           };
-          meta.textContent = emails.status;
+          const items = emails.items || [];
+          meta.textContent = `${items.length} unread · ${emails.status}`;
 
           const frag = document.createDocumentFragment();
-          if (emails.note) {
-            frag.appendChild(el('p', 'empty', emails.note));
+          if (emails.note && (!items.length || emails.status !== 'ready')) {
+            frag.appendChild(el('div', 'sync-note', emails.note));
           }
-          if (!emails.items || !emails.items.length) {
+          if (!items.length) {
             if (!emails.note) {
               frag.appendChild(
-                el('p', 'empty', 'No unread non-HH emails found.'),
+                el('p', 'muted-line', 'No unread non-HH emails found.'),
               );
             }
           } else {
-            const ul = el('ul', 'item-list');
-            for (const mail of emails.items) {
-              const li = el('li', 'item-row');
-              const top = el('div', 'item-top');
-              const href = safeHref(mail.url);
+            for (const mail of items) {
+              const item = el('div', 'tg-item');
+              const head = el('div', 'tg-row-head');
+              const href = safeHttpsHref(mail.url);
               if (href) {
-                const a = el('a', 'item-title item-link', mail.title);
+                const a = el('a', 'tg-name', mail.title);
                 a.href = href;
                 a.target = '_blank';
                 a.rel = 'noopener noreferrer';
-                top.appendChild(a);
+                head.appendChild(a);
               } else {
-                top.appendChild(el('span', 'item-title', mail.title));
+                head.appendChild(el('span', 'tg-name', mail.title));
               }
-              top.appendChild(
+              head.appendChild(
                 el(
                   'span',
-                  'item-meta',
+                  'tg-time',
                   fmtDateTime(mail.timestamp, data.timezone),
                 ),
               );
-              li.appendChild(top);
+              item.appendChild(head);
               if (mail.detail) {
-                li.appendChild(el('div', 'item-sub', mail.detail));
+                item.appendChild(el('p', 'tg-text', mail.detail));
               }
-              ul.appendChild(li);
+              frag.appendChild(item);
             }
-            frag.appendChild(ul);
           }
           container.replaceChildren(frag);
         }
 
-        function renderXNews(data) {
+        function extractXAuthor(url) {
+          try {
+            const parsed = new URL(url);
+            const parts = parsed.pathname.split('/').filter(Boolean);
+            if (parts.length >= 1 && parts[0] !== 'i') {
+              return `@${parts[0]}`;
+            }
+          } catch {
+            // Ignore
+          }
+          return 'x.com';
+        }
+
+        function renderXPane(data) {
           const container = document.getElementById('x-body');
           const meta = document.getElementById('x-meta');
           const xNews = data.xNews || {
@@ -1092,76 +1867,82 @@
             note: '',
             items: [],
           };
+          const items = xNews.items || [];
           meta.textContent = xNews.fetchedAt
-            ? fmtClock(xNews.fetchedAt, data.timezone)
+            ? `${items.length} cited · ${fmtClock(xNews.fetchedAt, data.timezone)}`
             : xNews.status;
 
           const frag = document.createDocumentFragment();
           if (xNews.note) {
-            frag.appendChild(el('p', 'empty', xNews.note));
+            frag.appendChild(el('div', 'sync-note', xNews.note));
           }
-          if (xNews.items && xNews.items.length) {
-            const ul = el('ul', 'item-list');
-            for (const item of xNews.items) {
-              const li = el('li', 'item-row');
-              const href = safeHref(item.url);
-              if (href) {
-                const a = el('a', 'item-title item-link', href);
-                a.href = href;
-                a.target = '_blank';
-                a.rel = 'noopener noreferrer';
-                li.appendChild(a);
-              } else {
-                li.appendChild(el('span', 'item-title', item.url));
-              }
-              ul.appendChild(li);
+          for (const entry of items) {
+            const item = el('div', 'tg-item');
+            const href = safeHttpsHref(entry.url);
+            if (href) {
+              const head = el('div', 'tg-row-head');
+              const a = el('a', 'tg-chan', extractXAuthor(href));
+              a.href = href;
+              a.target = '_blank';
+              a.rel = 'noopener noreferrer';
+              head.appendChild(a);
+              head.appendChild(el('span', 'tg-time', 'verified'));
+              item.appendChild(head);
+
+              const linkLine = el('a', 'tg-text', href);
+              linkLine.href = href;
+              linkLine.target = '_blank';
+              linkLine.rel = 'noopener noreferrer';
+              item.appendChild(linkLine);
+            } else {
+              item.appendChild(el('p', 'tg-text', String(entry.url || '')));
             }
-            frag.appendChild(ul);
+            frag.appendChild(item);
           }
           container.replaceChildren(frag);
         }
 
-        function renderReading(data) {
+        function renderReadingPane(data) {
           const container = document.getElementById('reading-body');
           const meta = document.getElementById('reading-meta');
           const daily = data.dailyArticles || { date: '', tech: [], life: [] };
-          meta.textContent = daily.date || '';
+          meta.textContent = daily.date ? `1x/day · ${daily.date}` : '1x/day';
 
-          const buildCol = (heading, items, emptyText) => {
+          const buildCol = (title, items, emptyText) => {
             const col = el('div');
-            col.appendChild(el('div', 'subhead', heading));
+            col.appendChild(
+              makeSubhead(title, `${(items || []).length} picks`),
+            );
             if (!items || !items.length) {
-              col.appendChild(el('p', 'empty', emptyText));
+              col.appendChild(el('p', 'muted-line', emptyText));
               return col;
             }
-            const ul = el('ul', 'item-list');
             for (const art of items) {
-              const li = el('li', 'item-row');
-              const top = el('div', 'item-top');
-              const href = safeHref(art.url);
+              const item = el('div', 'tg-item');
+              const head = el('div', 'tg-row-head');
+              const href = safeHttpsHref(art.url);
               if (href) {
-                const a = el('a', 'item-title item-link', art.source);
+                const a = el('a', 'tg-chan', art.source);
                 a.href = href;
                 a.target = '_blank';
                 a.rel = 'noopener noreferrer';
-                top.appendChild(a);
+                head.appendChild(a);
               } else {
-                top.appendChild(el('span', 'item-title', art.source));
+                head.appendChild(el('span', 'tg-chan', art.source));
               }
-              top.appendChild(
+              head.appendChild(
                 el(
                   'span',
-                  'item-meta',
+                  'tg-time',
                   fmtDateTime(art.publishedAt, data.timezone),
                 ),
               );
-              li.appendChild(top);
+              item.appendChild(head);
               if (art.excerpt) {
-                li.appendChild(el('div', 'item-sub', art.excerpt));
+                item.appendChild(makeClampableText(art.excerpt, 110));
               }
-              ul.appendChild(li);
+              col.appendChild(item);
             }
-            col.appendChild(ul);
             return col;
           };
 
@@ -1172,61 +1953,26 @@
               'No Tech & AI reading items curated yet today.',
             ),
             buildCol(
-              'Life & Self-Improvement',
+              'Life & Growth',
               daily.life,
-              'No Life & Self-Improvement items curated yet today.',
+              'No Life & Growth items curated yet today.',
             ),
           );
-        }
-
-        function renderSummary(data) {
-          const todos = data.todos || {
-            overdue: [],
-            today: [],
-            upcoming: [],
-            noDeadline: [],
-          };
-          const openTotal =
-            todos.overdue.length +
-            todos.today.length +
-            todos.upcoming.length +
-            todos.noDeadline.length;
-          const dueNow = todos.overdue.length + todos.today.length;
-          document.getElementById('stat-todos').textContent =
-            `${openTotal} / ${dueNow}`;
-
-          const unreadTotal = (data.telegram?.unreadDialogs || []).reduce(
-            (sum, d) => sum + (Number(d.unreadCount) || 0),
-            0,
-          );
-          document.getElementById('stat-tg').textContent = String(unreadTotal);
-
-          const sweHh = (data.jobs?.hhJobs || []).filter(
-            (j) => j.isSoftwareEngineer,
-          ).length;
-          document.getElementById('stat-jobs').textContent = String(sweHh);
-
-          document.getElementById('stat-emails').textContent = String(
-            (data.emails?.items || []).length,
-          );
-
-          const b = data.budget || { spentUsd: 0, limitUsd: 10 };
-          document.getElementById('stat-budget').textContent =
-            `$${Number(b.spentUsd).toFixed(2)} / $${Number(b.limitUsd).toFixed(2)}`;
         }
 
         function renderAll(data) {
           latestData = data;
           const updated = fmtClock(data.generatedAt, data.timezone);
           const next = fmtClock(data.nextRefreshAt, data.timezone);
-          liveStatus.textContent = `Updated ${updated} · Next ${next} (${data.timezone})`;
-          renderSummary(data);
-          renderTodos(data);
-          renderTelegram(data);
-          renderJobs(data);
-          renderEmails(data);
-          renderXNews(data);
-          renderReading(data);
+          liveStatus.textContent = `sync ${updated} · next ${next} · ${data.timezone || 'UTC'}`;
+
+          renderKpis(data);
+          renderTodosPane(data);
+          renderTelegramPane(data);
+          renderJobsPane(data);
+          renderEmailsPane(data);
+          renderXPane(data);
+          renderReadingPane(data);
         }
 
         async function loadDashboard() {
@@ -1238,68 +1984,139 @@
               throw new Error(`HTTP ${res.status}`);
             }
             const data = await res.json();
-            errorBanner.hidden = true;
+            clearError();
             renderAll(data);
           } catch (err) {
-            errorBanner.hidden = false;
-            errorBanner.textContent = `Could not load dashboard snapshot (${err && err.message ? err.message : 'request failed'}).`;
+            showError(
+              `Could not load dashboard snapshot (${err && err.message ? err.message : 'request failed'}).`,
+            );
           }
+        }
+
+        if (addTodoForm && addTodoInput && addTodoSubmit) {
+          addTodoForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const title = addTodoInput.value.trim();
+            if (!title) return;
+            addTodoSubmit.disabled = true;
+            try {
+              const res = await fetch(`/api/dashboard/todos${tokenSuffix}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                cache: 'no-store',
+                body: JSON.stringify({ title }),
+              });
+              if (!res.ok) {
+                let detail = `HTTP ${res.status}`;
+                try {
+                  const errJson = await res.json();
+                  if (errJson && errJson.message) {
+                    detail = Array.isArray(errJson.message)
+                      ? errJson.message.join(', ')
+                      : String(errJson.message);
+                  }
+                } catch {
+                  // Ignore JSON parse failure
+                }
+                throw new Error(detail);
+              }
+              const data = await res.json();
+              addTodoInput.value = '';
+              clearError();
+              renderAll(data);
+            } catch (err) {
+              showError(
+                `Could not create todo (${err && err.message ? err.message : 'request failed'}).`,
+              );
+            } finally {
+              addTodoSubmit.disabled = false;
+            }
+          });
         }
 
         if (refreshBtn) {
           refreshBtn.addEventListener('click', async () => {
             refreshBtn.disabled = true;
-            refreshBtn.textContent = 'Refreshing…';
+            refreshBtn.textContent = '[Refreshing…]';
             try {
               const res = await fetch(`/api/dashboard/refresh${tokenSuffix}`, {
                 method: 'POST',
                 cache: 'no-store',
               });
               if (res.status === 429) {
-                errorBanner.hidden = false;
-                errorBanner.textContent =
-                  'Refresh is limited to once every 30 seconds.';
+                showError('Refresh is limited to once every 30 seconds.');
                 return;
               }
               if (!res.ok) {
                 throw new Error(`HTTP ${res.status}`);
               }
               const data = await res.json();
-              errorBanner.hidden = true;
+              clearError();
               renderAll(data);
             } catch (err) {
-              errorBanner.hidden = false;
-              errorBanner.textContent = `Refresh failed (${err && err.message ? err.message : 'error'}).`;
+              showError(
+                `Refresh failed (${err && err.message ? err.message : 'error'}).`,
+              );
             } finally {
               refreshBtn.disabled = false;
-              refreshBtn.textContent = 'Refresh';
+              refreshBtn.textContent = '[Refresh]';
             }
           });
         }
 
-        document.querySelectorAll('[data-job-tab]').forEach((btn) => {
+        document.querySelectorAll('.sub-tab').forEach((btn) => {
           btn.addEventListener('click', () => {
-            activeJobTab = btn.getAttribute('data-job-tab') || 'hh';
-            document.querySelectorAll('[data-job-tab]').forEach((t) => {
-              const active = t === btn;
-              t.classList.toggle('is-active', active);
-              t.setAttribute('aria-selected', String(active));
+            activeJobTab = btn.getAttribute('data-jtab') || 'hh';
+            document.querySelectorAll('.sub-tab').forEach((x) => {
+              const active = x === btn;
+              x.classList.toggle('is-active', active);
+              x.setAttribute('aria-selected', String(active));
             });
-            if (latestData) renderJobs(latestData);
+            if (latestData) renderJobsPane(latestData);
           });
         });
 
-        document.querySelectorAll('[data-section]').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            activeSection = btn.getAttribute('data-section') || 'all';
-            document.querySelectorAll('[data-section]').forEach((b) => {
-              b.classList.toggle('is-active', b === btn);
-            });
-            document.querySelectorAll('.panel[data-group]').forEach((panel) => {
-              const group = panel.getAttribute('data-group');
-              panel.hidden = activeSection !== 'all' && group !== activeSection;
-            });
+        const tabButtons = Array.from(document.querySelectorAll('.tab-item'));
+        function selectTab(target) {
+          activeTab = target || 'all';
+          tabButtons.forEach((btn) => {
+            btn.classList.toggle(
+              'is-active',
+              btn.getAttribute('data-tab') === activeTab,
+            );
           });
+          document.querySelectorAll('.pane').forEach((pane) => {
+            pane.hidden =
+              activeTab !== 'all' &&
+              pane.getAttribute('data-group') !== activeTab;
+          });
+        }
+
+        tabButtons.forEach((btn) => {
+          btn.addEventListener('click', () => {
+            selectTab(btn.getAttribute('data-tab') || 'all');
+          });
+        });
+
+        document.addEventListener('keydown', (e) => {
+          if (e.ctrlKey || e.metaKey || e.altKey) return;
+          const active = document.activeElement;
+          if (
+            active &&
+            (active.tagName === 'INPUT' ||
+              active.tagName === 'TEXTAREA' ||
+              active.tagName === 'SELECT' ||
+              active.isContentEditable)
+          ) {
+            return;
+          }
+          const idx = Number(e.key);
+          if (idx >= 1 && idx <= tabButtons.length) {
+            const btn = tabButtons[idx - 1];
+            if (btn) {
+              selectTab(btn.getAttribute('data-tab') || 'all');
+            }
+          }
         });
 
         loadDashboard();

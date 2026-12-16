@@ -49,13 +49,15 @@ describe('SiteController', () => {
     assertCleanSelfContainedHtml(html);
     expect(html).toContain('<title>GRAFF HQ — Command Center</title>');
     expect(html).toContain('/api/dashboard');
+    expect(html).toContain('/api/dashboard/todos');
     expect(html).toContain('/docs');
-    expect(html).toContain('Todos, Reminders &amp; Ideas');
-    expect(html).toContain('Telegram Pulse (Hourly)');
-    expect(html).toContain('Software Engineer Jobs (Sorted)');
-    expect(html).toContain('Important Emails (Gmail)');
-    expect(html).toContain('X.com AI &amp; Tech News');
-    expect(html).toContain('Daily Reading');
+    expect(html).toContain('TODOS &amp; REMINDERS');
+    expect(html).toContain('TELEGRAM PULSE');
+    expect(html).toContain('SOFTWARE ENGINEER JOBS');
+    expect(html).toContain('IMPORTANT EMAILS');
+    expect(html).toContain('X.COM AI &amp; TECH');
+    expect(html).toContain('DAILY READING · TECH &amp; LIFE');
+    expect(html).not.toContain('innerHTML');
   });
 
   test('serves self-contained GRAFF HQ reference docs at GET /docs with zero secrets', async () => {

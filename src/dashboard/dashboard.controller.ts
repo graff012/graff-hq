@@ -1,4 +1,6 @@
 import {
+  BadRequestException,
+  Body,
   Controller,
   ForbiddenException,
   Get,
@@ -6,10 +8,13 @@ import {
   HttpCode,
   HttpException,
   HttpStatus,
+  NotFoundException,
+  Param,
   Post,
   Req,
 } from '@nestjs/common';
 import { timingSafeEqual } from 'node:crypto';
+import { UserError } from '../common/errors.js';
 import { AppConfig } from '../config/config.js';
 import { DashboardService, type DashboardResponse } from './dashboard.js';
 
@@ -112,5 +117,68 @@ export class DashboardController {
     this.lastManualRefreshAt = now;
     const result = await this.dashboard.refreshHourly({ force: true });
     return result ?? this.dashboard.getDashboard();
+  }
+
+  @Post('todos')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  @Header('X-Content-Type-Options', 'nosniff')
+  async createTodo(
+    @Req() req: DashboardAuthRequest,
+    @Body() body: { title?: unknown } | undefined,
+  ): Promise<DashboardResponse> {
+    this.assertAuthorized(req);
+    if (
+      typeof body?.title !== 'string' ||
+      body.title.trim().length < 1 ||
+      body.title.trim().length > 300
+    ) {
+      throw new BadRequestException(
+        'Todo title must be between 1 and 300 characters.',
+      );
+    }
+    try {
+      return await this.dashboard.createTodo(body.title);
+    } catch (error) {
+      if (error instanceof UserError) {
+        if (error.code === 'INVALID_TITLE' || error.code === 'INVALID_TASK') {
+          throw new BadRequestException(error.friendly);
+        }
+        if (error.code === 'FORBIDDEN') {
+          throw new ForbiddenException(error.friendly);
+        }
+      }
+      throw error;
+    }
+  }
+
+  @Post('todos/:number/toggle')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  @Header('X-Content-Type-Options', 'nosniff')
+  async toggleTodo(
+    @Req() req: DashboardAuthRequest,
+    @Param('number') rawNumber: string,
+  ): Promise<DashboardResponse> {
+    this.assertAuthorized(req);
+    if (!/^[1-9]\d{0,9}$/.test(rawNumber) || Number(rawNumber) > 2147483647) {
+      throw new BadRequestException('Invalid task number.');
+    }
+    try {
+      return await this.dashboard.toggleTodo(Number(rawNumber));
+    } catch (error) {
+      if (error instanceof UserError) {
+        if (error.code === 'NOT_FOUND') {
+          throw new NotFoundException(error.friendly);
+        }
+        if (error.code === 'FORBIDDEN') {
+          throw new ForbiddenException(error.friendly);
+        }
+        if (error.code === 'INVALID_ID') {
+          throw new BadRequestException(error.friendly);
+        }
+      }
+      throw error;
+    }
   }
 }

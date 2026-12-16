@@ -1,7 +1,9 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import { DateTime } from 'luxon';
 import { Authorization } from '../auth/auth.js';
 import { HhAlertService } from '../career/hh-alerts.js';
+import { UserError } from '../common/errors.js';
 import { JsonLogger, redact } from '../common/logger.js';
 import { AppConfig } from '../config/config.js';
 import { Database } from '../database/database.js';
@@ -14,7 +16,9 @@ import {
 } from '../research/mtproto-client.js';
 import { MtprotoChannelService } from '../research/mtproto-channels.js';
 import { XResearchService } from '../research/x-service.js';
-import { formatDeadline } from '../tasks/dates.js';
+import { safeText } from '../tasks/contracts.js';
+import { formatDeadline, NO_DEADLINE } from '../tasks/dates.js';
+import { TaskService } from '../tasks/tasks.js';
 import { extractReplyButtons } from '../telegram/buttons.js';
 import { splitTelegramText } from '../telegram/text.js';
 import { GoogleWorkSource } from '../work/google.js';
@@ -32,6 +36,11 @@ export interface DashboardTodoItem {
   dueDate: string | null;
   dueAt: string | null;
   formattedDue: string;
+}
+
+export interface DashboardDoneTodoItem {
+  number: number;
+  title: string;
 }
 
 export interface DashboardReminderItem {
@@ -142,6 +151,8 @@ export interface DashboardResponse extends DashboardHourlyPayload {
     today: DashboardTodoItem[];
     upcoming: DashboardTodoItem[];
     noDeadline: DashboardTodoItem[];
+    doneToday: DashboardDoneTodoItem[];
+    openCount: number;
     doneTodayCount: number;
   };
   reminders: DashboardReminderItem[];
@@ -255,6 +266,7 @@ export class DashboardService {
     @Optional() private readonly hhAlerts?: HhAlertService,
     @Optional() private readonly google?: GoogleWorkSource,
     @Optional() private readonly xResearch?: XResearchService,
+    @Optional() private readonly tasks?: TaskService,
   ) {}
 
   private scrubText(value: string, max = 320): string {
@@ -563,31 +575,46 @@ export class DashboardService {
       ? localNow.startOf('day').toUTC().toJSDate()
       : new Date(`${localTodayIso}T00:00:00Z`);
 
-    const [openTasks, doneTodayCount, reminders, notes, budget] =
-      await Promise.all([
-        this.db.task.findMany({
-          where: { ownerId, status: 'OPEN' },
-          orderBy: [{ dueDate: 'asc' }, { dueAt: 'asc' }, { number: 'asc' }],
-        }),
-        this.db.task.count({
-          where: {
-            ownerId,
-            status: 'DONE',
-            updatedAt: { gte: startOfTodayUtc },
-          },
-        }),
-        this.db.reminder.findMany({
-          where: { ownerId, status: 'SCHEDULED' },
-          orderBy: { dueAt: 'asc' },
-          take: 10,
-        }),
-        this.db.note.findMany({
-          where: { ownerId },
-          orderBy: [{ createdAt: 'desc' }, { number: 'desc' }],
-          take: 15,
-        }),
-        this.budget.summary(now.toISOString().slice(0, 7)),
-      ]);
+    const [
+      openTasks,
+      doneTodayTasks,
+      doneTodayCount,
+      reminders,
+      notes,
+      budget,
+    ] = await Promise.all([
+      this.db.task.findMany({
+        where: { ownerId, status: 'OPEN' },
+        orderBy: [{ dueDate: 'asc' }, { dueAt: 'asc' }, { number: 'asc' }],
+      }),
+      this.db.task.findMany({
+        where: {
+          ownerId,
+          status: 'DONE',
+          updatedAt: { gte: startOfTodayUtc },
+        },
+        orderBy: [{ updatedAt: 'desc' }, { number: 'desc' }],
+        take: 10,
+      }),
+      this.db.task.count({
+        where: {
+          ownerId,
+          status: 'DONE',
+          updatedAt: { gte: startOfTodayUtc },
+        },
+      }),
+      this.db.reminder.findMany({
+        where: { ownerId, status: 'SCHEDULED' },
+        orderBy: { dueAt: 'asc' },
+        take: 10,
+      }),
+      this.db.note.findMany({
+        where: { ownerId },
+        orderBy: [{ createdAt: 'desc' }, { number: 'desc' }],
+        take: 15,
+      }),
+      this.budget.summary(now.toISOString().slice(0, 7)),
+    ]);
 
     const overdue: DashboardTodoItem[] = [];
     const today: DashboardTodoItem[] = [];
@@ -630,6 +657,11 @@ export class DashboardService {
         today,
         upcoming,
         noDeadline,
+        doneToday: doneTodayTasks.map((task) => ({
+          number: task.number,
+          title: this.scrubText(task.title, 200),
+        })),
+        openCount: openTasks.length,
         doneTodayCount,
       },
       reminders: reminders.map((r) => ({
@@ -752,6 +784,8 @@ export class DashboardService {
           today: [],
           upcoming: [],
           noDeadline: [],
+          doneToday: [],
+          openCount: 0,
           doneTodayCount: 0,
         },
         reminders: [],
@@ -816,6 +850,69 @@ export class DashboardService {
       dailyArticles,
       ...overlay,
     };
+  }
+
+  async createTodo(rawTitle: string): Promise<DashboardResponse> {
+    const owner = await this.resolveWorkOwner();
+    if (!owner) {
+      throw new UserError('FORBIDDEN', 'Owner account not initialized.');
+    }
+    const title = typeof rawTitle === 'string' ? rawTitle.trim() : '';
+    if (title.length < 1 || title.length > 300 || !safeText(title)) {
+      throw new UserError(
+        'INVALID_TITLE',
+        'Todo title must be 1–300 valid characters.',
+      );
+    }
+    if (!this.tasks) {
+      throw new UserError('UNAVAILABLE', 'Task service is unavailable.');
+    }
+    const now = new Date();
+    const timezone = owner.timezone || this.config.values.TZ || 'Asia/Tashkent';
+    const key = `dashboard:todo:${randomUUID()}`;
+    await this.db.$transaction(async (tx) => {
+      await this.tasks!.create(
+        tx,
+        {
+          ownerId: owner.id,
+          requestId: key,
+          sourceKey: key,
+          receivedAt: now,
+          timezone,
+        },
+        { title, description: null, dueExpression: null },
+        NO_DEADLINE,
+      );
+    });
+    return this.getDashboard();
+  }
+
+  async toggleTodo(number: number): Promise<DashboardResponse> {
+    const owner = await this.resolveWorkOwner();
+    if (!owner) {
+      throw new UserError('FORBIDDEN', 'Owner account not initialized.');
+    }
+    if (!Number.isSafeInteger(number) || number < 1 || number > 2147483647) {
+      throw new UserError('INVALID_ID', 'Invalid task number.');
+    }
+    if (!this.tasks) {
+      throw new UserError('UNAVAILABLE', 'Task service is unavailable.');
+    }
+    await this.db.$transaction(async (tx) => {
+      await this.auth.requireOwner(tx, owner.id);
+      const task = await tx.task.findUnique({
+        where: { ownerId_number: { ownerId: owner.id, number } },
+      });
+      if (!task) {
+        throw new UserError('NOT_FOUND', 'Task not found.');
+      }
+      if (task.status === 'OPEN') {
+        await this.tasks!.complete(tx, owner.id, number);
+      } else {
+        await this.tasks!.reopen(tx, owner.id, number);
+      }
+    });
+    return this.getDashboard();
   }
 
   private async fetchGmailSnapshot(): Promise<WorkSnapshot> {

@@ -1,6 +1,12 @@
 import 'reflect-metadata';
-import { ForbiddenException, HttpException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  HttpException,
+  NotFoundException,
+} from '@nestjs/common';
 import { jest } from '@jest/globals';
+import { UserError } from '../src/common/errors.js';
 import {
   DashboardController,
   isAuthorizedDashboardRequest,
@@ -198,6 +204,118 @@ describe('isAuthorizedDashboardRequest & DashboardController', () => {
     await expect(controller.get(authReq)).resolves.toBe(sample);
     await expect(controller.refresh(authReq)).resolves.toBe(sample);
     await expect(controller.refresh(authReq)).rejects.toThrow(HttpException);
+  });
+
+  test('DashboardController createTodo & toggleTodo enforce auth, validation, and UserError mapping', async () => {
+    const sample = { ownerReady: true } as unknown as DashboardResponse;
+    const createTodo = jest.fn(async () => sample);
+    const toggleTodo = jest.fn(async () => sample);
+    const mockService = {
+      getDashboard: jest.fn(async () => sample),
+      refreshHourly: jest.fn(async () => sample),
+      createTodo,
+      toggleTodo,
+    } as unknown as DashboardService;
+
+    const token = 'tok-xyz-123';
+    const tokenController = new DashboardController(
+      makeConfig({ DASHBOARD_TOKEN: token }),
+      mockService,
+    );
+    const loopbackController = new DashboardController(
+      makeConfig({ DASHBOARD_TOKEN: '' }),
+      mockService,
+    );
+
+    const noAuthReq = {
+      socket: { remoteAddress: '127.0.0.1' },
+      headers: {},
+    };
+    const wrongTokenReq = {
+      socket: { remoteAddress: '127.0.0.1' },
+      headers: { authorization: 'Bearer wrong-token' },
+    };
+    const remoteIpReq = {
+      socket: { remoteAddress: '192.168.1.50' },
+      headers: {},
+    };
+    const authReq = {
+      socket: { remoteAddress: '127.0.0.1' },
+      headers: { authorization: `Bearer ${token}` },
+    };
+
+    // Auth failures -> 403
+    await expect(
+      tokenController.createTodo(noAuthReq, { title: 'Test' }),
+    ).rejects.toThrow(ForbiddenException);
+    await expect(
+      tokenController.createTodo(wrongTokenReq, { title: 'Test' }),
+    ).rejects.toThrow(ForbiddenException);
+    await expect(
+      loopbackController.createTodo(remoteIpReq, { title: 'Test' }),
+    ).rejects.toThrow(ForbiddenException);
+    await expect(tokenController.toggleTodo(noAuthReq, '1')).rejects.toThrow(
+      ForbiddenException,
+    );
+    await expect(
+      tokenController.toggleTodo(wrongTokenReq, '1'),
+    ).rejects.toThrow(ForbiddenException);
+    await expect(
+      loopbackController.toggleTodo(remoteIpReq, '1'),
+    ).rejects.toThrow(ForbiddenException);
+
+    // Validation failures -> 400
+    await expect(
+      tokenController.createTodo(authReq, { title: '' }),
+    ).rejects.toThrow(BadRequestException);
+    await expect(
+      tokenController.createTodo(authReq, { title: '   ' }),
+    ).rejects.toThrow(BadRequestException);
+    await expect(
+      tokenController.createTodo(authReq, { title: 'a'.repeat(301) }),
+    ).rejects.toThrow(BadRequestException);
+    await expect(
+      tokenController.createTodo(authReq, undefined),
+    ).rejects.toThrow(BadRequestException);
+
+    for (const badNum of ['0', '-1', 'abc', '2147483648', '1.5']) {
+      await expect(tokenController.toggleTodo(authReq, badNum)).rejects.toThrow(
+        BadRequestException,
+      );
+    }
+
+    // Valid calls
+    await expect(
+      tokenController.createTodo(authReq, { title: 'Buy coffee' }),
+    ).resolves.toBe(sample);
+    expect(createTodo).toHaveBeenCalledWith('Buy coffee');
+
+    await expect(tokenController.toggleTodo(authReq, '42')).resolves.toBe(
+      sample,
+    );
+    expect(toggleTodo).toHaveBeenCalledWith(42);
+
+    // UserError mapping
+    createTodo.mockRejectedValueOnce(
+      new UserError('INVALID_TITLE', 'Bad title'),
+    );
+    await expect(
+      tokenController.createTodo(authReq, { title: 'valid len' }),
+    ).rejects.toThrow(BadRequestException);
+
+    toggleTodo.mockRejectedValueOnce(
+      new UserError('NOT_FOUND', 'Task not found.'),
+    );
+    await expect(tokenController.toggleTodo(authReq, '999')).rejects.toThrow(
+      NotFoundException,
+    );
+
+    toggleTodo.mockRejectedValueOnce(
+      new UserError('FORBIDDEN', 'Owner unavailable'),
+    );
+    await expect(tokenController.toggleTodo(authReq, '1')).rejects.toThrow(
+      ForbiddenException,
+    );
   });
 });
 

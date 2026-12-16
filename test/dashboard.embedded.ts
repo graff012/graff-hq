@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { jest } from '@jest/globals';
 import { Authorization } from '../src/auth/auth.js';
 import type { HhAlertService } from '../src/career/hh-alerts.js';
+import { UserError } from '../src/common/errors.js';
 import { JsonLogger } from '../src/common/logger.js';
 import type { Database } from '../src/database/database.js';
 import { DashboardService } from '../src/dashboard/dashboard.js';
@@ -10,6 +11,7 @@ import { AiBudget } from '../src/llm/budget.js';
 import type { MtprotoChannelClient } from '../src/research/mtproto-client.js';
 import type { MtprotoChannelService } from '../src/research/mtproto-channels.js';
 import type { XResearchService } from '../src/research/x-service.js';
+import { TaskService } from '../src/tasks/tasks.js';
 import type { GoogleWorkSource } from '../src/work/google.js';
 import { embeddedDatabase } from './embedded-database.js';
 import { makeConfig } from './helpers.js';
@@ -470,5 +472,87 @@ describe('DashboardService (embedded PostgreSQL)', () => {
     expect(outbound[0]!.text).toContain('#2 Review PR #42');
     expect(JSON.stringify(outbound[0]!.buttons)).toContain('task:done:1');
     expect(JSON.stringify(outbound[0]!.buttons)).toContain('task:done:2');
+  });
+
+  test('createTodo & toggleTodo persist tasks, expose doneToday, and enforce validation & owner isolation', async () => {
+    const config = makeConfig({
+      TELEGRAM_ALLOWED_USER_IDS: ownerTelegramId,
+      WORK_OWNER_TELEGRAM_ID: ownerTelegramId,
+    });
+    const owner = await embedded.db.user.create({
+      data: {
+        telegramId: ownerTelegramId,
+        timezone: 'Asia/Tashkent',
+        taskCounter: 0,
+      },
+    });
+    const auth = new Authorization(config);
+    const logger = new JsonLogger();
+    const budget = new AiBudget(embedded.db, config, logger);
+    const tasks = new TaskService(auth);
+    const service = new DashboardService(
+      config,
+      embedded.db,
+      auth,
+      logger,
+      budget,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      tasks,
+    );
+
+    // Invalid titles rejected
+    await expect(service.createTodo('')).rejects.toThrow(UserError);
+    await expect(service.createTodo('   ')).rejects.toThrow(UserError);
+    await expect(service.createTodo('a'.repeat(301))).rejects.toThrow(
+      UserError,
+    );
+    await expect(service.createTodo('bad\u0000title')).rejects.toThrow(
+      UserError,
+    );
+
+    // Create task via dashboard
+    const created = await service.createTodo('  Ship TUI dashboard  ');
+    expect(created.todos.openCount).toBe(1);
+    expect(created.todos.noDeadline).toEqual([
+      expect.objectContaining({
+        number: 1,
+        title: 'Ship TUI dashboard',
+        dueKind: 'NONE',
+      }),
+    ]);
+    expect(created.todos.doneToday).toEqual([]);
+    expect(created.todos.doneTodayCount).toBe(0);
+
+    // Toggle OPEN -> DONE (visible in doneToday)
+    const completed = await service.toggleTodo(1);
+    expect(completed.todos.openCount).toBe(0);
+    expect(completed.todos.noDeadline).toEqual([]);
+    expect(completed.todos.doneTodayCount).toBe(1);
+    expect(completed.todos.doneToday).toEqual([
+      { number: 1, title: 'Ship TUI dashboard' },
+    ]);
+
+    // Toggle DONE -> OPEN (reopened)
+    const reopened = await service.toggleTodo(1);
+    expect(reopened.todos.openCount).toBe(1);
+    expect(reopened.todos.noDeadline).toHaveLength(1);
+    expect(reopened.todos.doneTodayCount).toBe(0);
+    expect(reopened.todos.doneToday).toEqual([]);
+
+    // Missing or invalid task number
+    await expect(service.toggleTodo(999)).rejects.toThrow(UserError);
+    await expect(service.toggleTodo(0)).rejects.toThrow(UserError);
+
+    // Owner isolation: inactive owner cannot create or toggle
+    await embedded.db.user.update({
+      where: { id: owner.id },
+      data: { active: false },
+    });
+    await expect(service.createTodo('Should fail')).rejects.toThrow(UserError);
+    await expect(service.toggleTodo(1)).rejects.toThrow(UserError);
   });
 });
