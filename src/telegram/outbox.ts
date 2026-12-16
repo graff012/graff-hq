@@ -172,6 +172,21 @@ export class Outbox {
           )
             throw new UserError('FORBIDDEN', 'Scheduled briefing expired.');
         }
+        if (execution && execution.operation === 'todoReminder') {
+          const owner = await this.db.user.findUniqueOrThrow({
+            where: { id: message.ownerId },
+            select: { telegramId: true },
+          });
+          if (owner.telegramId !== this.config.workOwnerTelegramId)
+            throw new UserError(
+              'FORBIDDEN',
+              'Work access was disabled before delivery.',
+            );
+          if (!this.config.values.TODO_REMINDER_ENABLED)
+            throw new UserError('FORBIDDEN', 'Todo reminders are disabled.');
+          if (Date.now() - message.createdAt.getTime() >= 2 * 60 * 60 * 1000)
+            throw new UserError('FORBIDDEN', 'Todo reminder expired.');
+        }
       }
       if (!message.text) throw new Error('EXPIRED_REPLY');
       await send(

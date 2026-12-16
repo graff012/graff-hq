@@ -1,5 +1,13 @@
 # GRAFF HQ progress report
 
+## Live Hourly Personal Command Center Dashboard — 2026-12-16
+
+- Added additive Migration #14 (`20261216000100_dashboard_snapshot`) introducing `DashboardSnapshot` with foreign key to `User`, unique `(ownerId, kind, periodKey)`, `(ownerId, kind, createdAt)` index, and `DashboardSnapshot_kind_check` (`'HOURLY' | 'DAILY_ARTICLES'`).
+- Added Zod-validated `DASHBOARD_ENABLED`, `DASHBOARD_REFRESH_MINUTES`, `DASHBOARD_X_INTERVAL_HOURS`, `DASHBOARD_TOKEN`, and `TODO_REMINDER_ENABLED` to `src/config/config.ts` and `.env.example`, and added `DASHBOARD_TOKEN` secret scrubbing in `orchestrator.ts`, `knowledge.ts`, `work.ts`, and `dashboard.ts`.
+- Implemented deterministic SWE job scoring and Telegram channel post classification (`src/dashboard/swe-scorer.ts`), `DashboardService` (`src/dashboard/dashboard.ts`) with out-of-transaction external sync, DB-only fallback, live task/reminder/idea/budget overlay, once-daily Tech & Life reading curation, and idempotent morning/evening Telegram todo reminders (`runTodoReminder`, `Outbox` delivery-time checks), plus `TelegramRuntime` hourly scheduling (`dashboard_hourly`).
+- Added `DashboardController` (`GET /api/dashboard`, rate-limited `POST /api/dashboard/refresh`) protected by `isAuthorizedDashboardRequest` (timing-safe Bearer/query token or loopback-only without `x-forwarded-for`), moved the reference page to `GET /docs`, and added the clean, self-contained live dashboard at `GET /` (`web/dashboard.html`).
+- Added `test/dashboard.spec.ts` and `test/dashboard.embedded.ts`, and updated `test/site.spec.ts`, `web/index.html`, `PROJECT_STATUS.md`, and `PROGRESS_REPORT.md`.
+
 ## MTProto groups, read-only DMs, and human-confirmed DM sending — 2026-12-16
 
 - Extended `src/config/config.ts` and `.env.example` with opt-in `MTPROTO_ALLOW_GROUPS`, `MTPROTO_DM_READ_ENABLED`, `MTPROTO_DM_SEND_ENABLED`, and `MTPROTO_SEND_ALLOWLIST` (all defaulting to safe `false`/`[]`), allowing `MTPROTO_CHANNELS` to be empty when DM read or send is enabled.

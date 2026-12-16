@@ -1,0 +1,1310 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>GRAFF HQ — Command Center</title>
+    <style>
+      :root {
+        --_bg: #ffffff;
+        --_fg: #18181b;
+        --_muted: #52525b;
+        --_border: #e4e4e7;
+        --_surface: #f4f4f5;
+        --_accent: #2563eb;
+        --_warn: #b45309;
+
+        --bg: var(--background, var(--_bg));
+        --fg: var(--foreground, var(--_fg));
+        --muted-fg: var(--muted-foreground, var(--_muted));
+        --line: var(--border, var(--_border));
+        --surface: var(--card, var(--_surface));
+        --accent: var(--primary, var(--_accent));
+        --warn: var(--_warn);
+        --font-sans: ui-sans-serif, system-ui, -apple-system, sans-serif;
+        --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --_bg: #111214;
+          --_fg: #eceef1;
+          --_muted: #9ca3af;
+          --_border: #26292e;
+          --_surface: #181a1e;
+          --_accent: #60a5fa;
+          --_warn: #fbbf24;
+        }
+      }
+
+      :root[data-theme='light'] {
+        --_bg: #ffffff;
+        --_fg: #18181b;
+        --_muted: #52525b;
+        --_border: #e4e4e7;
+        --_surface: #f4f4f5;
+        --_accent: #2563eb;
+        --_warn: #b45309;
+        --bg: var(--_bg);
+        --fg: var(--_fg);
+        --muted-fg: var(--_muted);
+        --line: var(--_border);
+        --surface: var(--_surface);
+        --accent: var(--_accent);
+        --warn: var(--_warn);
+      }
+
+      :root[data-theme='dark'] {
+        --_bg: #111214;
+        --_fg: #eceef1;
+        --_muted: #9ca3af;
+        --_border: #26292e;
+        --_surface: #181a1e;
+        --_accent: #60a5fa;
+        --_warn: #fbbf24;
+        --bg: var(--_bg);
+        --fg: var(--_fg);
+        --muted-fg: var(--_muted);
+        --line: var(--_border);
+        --surface: var(--_surface);
+        --accent: var(--_accent);
+        --warn: var(--_warn);
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html {
+        -webkit-text-size-adjust: 100%;
+      }
+
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--fg);
+        font-family: var(--font-sans);
+        font-size: 14px;
+        line-height: 1.5;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+
+      a:hover {
+        color: var(--accent);
+      }
+
+      :focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+
+      button {
+        font: inherit;
+        color: inherit;
+      }
+
+      .wrap {
+        max-width: 1040px;
+        margin: 0 auto;
+        padding: 0 20px;
+      }
+
+      .topbar {
+        border-bottom: 1px solid var(--line);
+      }
+
+      .topbar-inner {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px 16px;
+        padding: 12px 0;
+        flex-wrap: wrap;
+      }
+
+      .brand {
+        display: flex;
+        align-items: baseline;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+
+      .brand-name {
+        font-weight: 700;
+        font-size: 14px;
+        letter-spacing: -0.01em;
+      }
+
+      .live-meta {
+        font-family: var(--font-mono);
+        font-size: 12px;
+        color: var(--muted-fg);
+      }
+
+      .controls {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+        font-size: 13px;
+      }
+
+      .btn {
+        background: transparent;
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        padding: 3px 9px;
+        font-size: 12px;
+        color: var(--fg);
+        cursor: pointer;
+      }
+
+      .btn:hover:not(:disabled) {
+        border-color: var(--muted-fg);
+        background: var(--surface);
+      }
+
+      .btn:disabled {
+        opacity: 0.55;
+        cursor: default;
+      }
+
+      .nav-link {
+        color: var(--muted-fg);
+        font-size: 13px;
+        padding: 2px 4px;
+      }
+
+      .nav-link:hover {
+        color: var(--fg);
+      }
+
+      .summary-strip {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px 22px;
+        padding: 11px 0;
+        border-bottom: 1px solid var(--line);
+        font-size: 12.5px;
+      }
+
+      .metric {
+        display: flex;
+        align-items: baseline;
+        gap: 6px;
+      }
+
+      .metric-label {
+        color: var(--muted-fg);
+      }
+
+      .metric-val {
+        font-family: var(--font-mono);
+        font-weight: 600;
+      }
+
+      .jump-bar {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        border-bottom: 1px solid var(--line);
+        overflow-x: auto;
+        padding-top: 4px;
+      }
+
+      .jump-btn {
+        background: transparent;
+        border: 0;
+        border-bottom: 2px solid transparent;
+        padding: 7px 2px;
+        margin-bottom: -1px;
+        font-size: 13px;
+        color: var(--muted-fg);
+        white-space: nowrap;
+        cursor: pointer;
+      }
+
+      .jump-btn:hover {
+        color: var(--fg);
+      }
+
+      .jump-btn.is-active {
+        color: var(--fg);
+        font-weight: 500;
+        border-bottom-color: var(--accent);
+      }
+
+      main {
+        padding: 20px 0 36px;
+      }
+
+      .status-banner {
+        margin: 0 0 16px;
+        padding: 8px 12px;
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        background: var(--surface);
+        font-size: 12.5px;
+        color: var(--muted-fg);
+      }
+
+      .grid-2 {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 24px 28px;
+      }
+
+      .panel {
+        border-top: 1px solid var(--line);
+        padding-top: 12px;
+        min-width: 0;
+      }
+
+      .panel-full {
+        grid-column: 1 / -1;
+      }
+
+      .panel[hidden] {
+        display: none;
+      }
+
+      .panel-head {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 10px;
+        flex-wrap: wrap;
+      }
+
+      h2 {
+        margin: 0;
+        font-size: 15px;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+      }
+
+      .panel-note {
+        font-family: var(--font-mono);
+        font-size: 11.5px;
+        color: var(--muted-fg);
+      }
+
+      .subhead {
+        margin: 12px 0 6px;
+        font-size: 11.5px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--muted-fg);
+      }
+
+      .subhead:first-of-type {
+        margin-top: 4px;
+      }
+
+      .tabs {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        border-bottom: 1px solid var(--line);
+        margin-bottom: 8px;
+        flex-wrap: wrap;
+      }
+
+      .tab-btn {
+        background: transparent;
+        border: 0;
+        border-bottom: 2px solid transparent;
+        padding: 5px 2px;
+        margin-bottom: -1px;
+        font-size: 12.5px;
+        color: var(--muted-fg);
+        cursor: pointer;
+      }
+
+      .tab-btn:hover {
+        color: var(--fg);
+      }
+
+      .tab-btn.is-active {
+        color: var(--fg);
+        font-weight: 500;
+        border-bottom-color: var(--accent);
+      }
+
+      .item-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+
+      .item-row {
+        padding: 7px 0;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .item-row:last-child {
+        border-bottom: 0;
+      }
+
+      .item-top {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 10px;
+      }
+
+      .item-title {
+        font-size: 13px;
+        font-weight: 500;
+        word-break: break-word;
+      }
+
+      .item-link {
+        color: var(--fg);
+      }
+
+      .item-link:hover {
+        color: var(--accent);
+        text-decoration: underline;
+      }
+
+      .item-meta {
+        font-family: var(--font-mono);
+        font-size: 11.5px;
+        color: var(--muted-fg);
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+
+      .item-meta-warn {
+        color: var(--warn);
+      }
+
+      .item-sub {
+        margin-top: 2px;
+        font-size: 12.5px;
+        color: var(--muted-fg);
+        word-break: break-word;
+      }
+
+      .tag-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 8px;
+        margin-top: 3px;
+        font-family: var(--font-mono);
+        font-size: 11px;
+        color: var(--muted-fg);
+      }
+
+      .score-badge {
+        font-family: var(--font-mono);
+        font-size: 11.5px;
+        font-weight: 600;
+        color: var(--accent);
+        white-space: nowrap;
+      }
+
+      .reading-cols {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 18px 24px;
+      }
+
+      .empty {
+        margin: 6px 0;
+        font-size: 12.5px;
+        color: var(--muted-fg);
+      }
+
+      .footnote {
+        margin-top: 10px;
+        font-family: var(--font-mono);
+        font-size: 11.5px;
+        color: var(--muted-fg);
+      }
+
+      footer {
+        border-top: 1px solid var(--line);
+        padding: 14px 0 24px;
+        font-family: var(--font-mono);
+        font-size: 12px;
+        color: var(--muted-fg);
+      }
+
+      @media (max-width: 760px) {
+        .grid-2,
+        .reading-cols {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="wrap topbar-inner">
+        <div class="brand">
+          <a href="#top" class="brand-name">GRAFF HQ</a>
+          <span id="live-status" class="live-meta">Loading snapshot…</span>
+        </div>
+        <div class="controls">
+          <button type="button" id="refresh-btn" class="btn">Refresh</button>
+          <a href="/docs" class="nav-link">Docs</a>
+          <button
+            type="button"
+            id="theme-toggle"
+            class="btn"
+            aria-label="Toggle color theme"
+          >
+            Light / Dark
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="wrap">
+      <div class="summary-strip" aria-label="Summary metrics">
+        <div class="metric">
+          <span class="metric-label">Open Todos / Due Today</span>
+          <span id="stat-todos" class="metric-val">—</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">Unread TG</span>
+          <span id="stat-tg" class="metric-val">—</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">HH SWE Jobs</span>
+          <span id="stat-jobs" class="metric-val">—</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">Important Emails</span>
+          <span id="stat-emails" class="metric-val">—</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">Monthly AI Budget</span>
+          <span id="stat-budget" class="metric-val">—</span>
+        </div>
+      </div>
+
+      <nav class="jump-bar" aria-label="Section filter">
+        <button type="button" class="jump-btn is-active" data-section="all">
+          Overview
+        </button>
+        <button type="button" class="jump-btn" data-section="todos">
+          Todos &amp; Ideas
+        </button>
+        <button type="button" class="jump-btn" data-section="telegram">
+          Telegram
+        </button>
+        <button type="button" class="jump-btn" data-section="jobs">
+          SWE Jobs
+        </button>
+        <button type="button" class="jump-btn" data-section="comms">
+          Emails &amp; X
+        </button>
+        <button type="button" class="jump-btn" data-section="reading">
+          Daily Reading
+        </button>
+      </nav>
+    </div>
+
+    <main id="top" class="wrap">
+      <p id="error-banner" class="status-banner" hidden></p>
+
+      <div class="grid-2">
+        <section id="sec-todos" class="panel" data-group="todos">
+          <div class="panel-head">
+            <h2>Todos, Reminders &amp; Ideas</h2>
+            <span id="todos-meta" class="panel-note">Live</span>
+          </div>
+          <div id="todos-body"></div>
+          <div id="obsidian-note" class="footnote"></div>
+        </section>
+
+        <section id="sec-telegram" class="panel" data-group="telegram">
+          <div class="panel-head">
+            <h2>Telegram Pulse (Hourly)</h2>
+            <span id="tg-meta" class="panel-note"></span>
+          </div>
+          <div id="tg-body"></div>
+        </section>
+
+        <section id="sec-jobs" class="panel panel-full" data-group="jobs">
+          <div class="panel-head">
+            <h2>Software Engineer Jobs (Sorted)</h2>
+            <span id="jobs-meta" class="panel-note"></span>
+          </div>
+          <div class="tabs" role="tablist" aria-label="Job sources">
+            <button
+              type="button"
+              class="tab-btn is-active"
+              role="tab"
+              aria-selected="true"
+              data-job-tab="hh"
+            >
+              HH.uz Email Jobs
+            </button>
+            <button
+              type="button"
+              class="tab-btn"
+              role="tab"
+              aria-selected="false"
+              data-job-tab="tg"
+            >
+              Telegram SWE Jobs
+            </button>
+            <button
+              type="button"
+              class="tab-btn"
+              role="tab"
+              aria-selected="false"
+              data-job-tab="tracked"
+            >
+              Tracked
+            </button>
+          </div>
+          <div id="jobs-body"></div>
+        </section>
+
+        <section id="sec-emails" class="panel" data-group="comms">
+          <div class="panel-head">
+            <h2>Important Emails (Gmail)</h2>
+            <span id="emails-meta" class="panel-note"></span>
+          </div>
+          <div id="emails-body"></div>
+        </section>
+
+        <section id="sec-xnews" class="panel" data-group="comms">
+          <div class="panel-head">
+            <h2>X.com AI &amp; Tech News</h2>
+            <span id="x-meta" class="panel-note"></span>
+          </div>
+          <div id="x-body"></div>
+        </section>
+
+        <section id="sec-reading" class="panel panel-full" data-group="reading">
+          <div class="panel-head">
+            <h2>Daily Reading — Tech &amp; Life (1&times;/day)</h2>
+            <span id="reading-meta" class="panel-note"></span>
+          </div>
+          <div id="reading-body" class="reading-cols"></div>
+        </section>
+      </div>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        GRAFF HQ · Live hourly snapshot · <a href="/docs">/docs</a> ·
+        <a href="/health">/health</a> · <a href="/ready">/ready</a>
+      </div>
+    </footer>
+
+    <script>
+      (() => {
+        const root = document.documentElement;
+        const themeBtn = document.getElementById('theme-toggle');
+        const refreshBtn = document.getElementById('refresh-btn');
+        const liveStatus = document.getElementById('live-status');
+        const errorBanner = document.getElementById('error-banner');
+
+        function currentTheme() {
+          const explicit = root.getAttribute('data-theme');
+          if (explicit === 'light' || explicit === 'dark') return explicit;
+          return window.matchMedia &&
+            window.matchMedia('(prefers-color-scheme: dark)').matches
+            ? 'dark'
+            : 'light';
+        }
+
+        if (themeBtn) {
+          themeBtn.addEventListener('click', () => {
+            const next = currentTheme() === 'dark' ? 'light' : 'dark';
+            root.setAttribute('data-theme', next);
+          });
+        }
+
+        const params = new URLSearchParams(window.location.search);
+        const token = params.get('token') || '';
+        const tokenSuffix = token ? `?token=${encodeURIComponent(token)}` : '';
+
+        let latestData = null;
+        let activeJobTab = 'hh';
+        let activeSection = 'all';
+
+        function el(tag, className, text) {
+          const node = document.createElement(tag);
+          if (className) node.className = className;
+          if (text !== undefined && text !== null)
+            node.textContent = String(text);
+          return node;
+        }
+
+        function safeHref(url) {
+          if (typeof url !== 'string') return null;
+          try {
+            const parsed = new URL(url);
+            return parsed.protocol === 'https:' || parsed.protocol === 'http:'
+              ? parsed.href
+              : null;
+          } catch {
+            return null;
+          }
+        }
+
+        function fmtClock(iso, tz) {
+          if (!iso) return '—';
+          const d = new Date(iso);
+          if (Number.isNaN(d.getTime())) return '—';
+          try {
+            return new Intl.DateTimeFormat('en-GB', {
+              hour: '2-digit',
+              minute: '2-digit',
+              hour12: false,
+              timeZone: tz || undefined,
+            }).format(d);
+          } catch {
+            return d.toISOString().slice(11, 16);
+          }
+        }
+
+        function fmtDateTime(iso, tz) {
+          if (!iso) return '';
+          const d = new Date(iso);
+          if (Number.isNaN(d.getTime())) return '';
+          try {
+            return new Intl.DateTimeFormat('en-CA', {
+              month: '2-digit',
+              day: '2-digit',
+              hour: '2-digit',
+              minute: '2-digit',
+              hour12: false,
+              timeZone: tz || undefined,
+            })
+              .format(d)
+              .replace(',', '');
+          } catch {
+            return d.toISOString().slice(5, 16).replace('T', ' ');
+          }
+        }
+
+        function renderEmpty(container, text) {
+          container.replaceChildren(el('p', 'empty', text));
+        }
+
+        function renderTodos(data) {
+          const container = document.getElementById('todos-body');
+          const meta = document.getElementById('todos-meta');
+          const obs = document.getElementById('obsidian-note');
+          const todos = data.todos || {
+            overdue: [],
+            today: [],
+            upcoming: [],
+            noDeadline: [],
+            doneTodayCount: 0,
+          };
+          const reminders = data.reminders || [];
+          const ideas = data.ideas || [];
+          const openTotal =
+            todos.overdue.length +
+            todos.today.length +
+            todos.upcoming.length +
+            todos.noDeadline.length;
+
+          meta.textContent = `${openTotal} open · ${todos.doneTodayCount} done today`;
+          obs.textContent = data.obsidian
+            ? data.obsidian.connected
+              ? 'Obsidian: connected (one-way export)'
+              : 'Obsidian: connect later'
+            : '';
+
+          const frag = document.createDocumentFragment();
+          const pushTaskGroup = (label, list, warn) => {
+            if (!list.length) return;
+            frag.appendChild(el('div', 'subhead', label));
+            const ul = el('ul', 'item-list');
+            for (const item of list.slice(0, 8)) {
+              const li = el('li', 'item-row');
+              const top = el('div', 'item-top');
+              top.appendChild(
+                el('span', 'item-title', `#${item.number} ${item.title}`),
+              );
+              if (item.formattedDue) {
+                top.appendChild(
+                  el(
+                    'span',
+                    warn ? 'item-meta item-meta-warn' : 'item-meta',
+                    item.formattedDue,
+                  ),
+                );
+              }
+              li.appendChild(top);
+              ul.appendChild(li);
+            }
+            frag.appendChild(ul);
+          };
+
+          if (openTotal === 0) {
+            frag.appendChild(
+              el('p', 'empty', 'No open todos. Use /addtask in Telegram.'),
+            );
+          } else {
+            pushTaskGroup('Overdue', todos.overdue, true);
+            pushTaskGroup('Due Today', todos.today, false);
+            pushTaskGroup('Upcoming & Open', [
+              ...todos.upcoming,
+              ...todos.noDeadline,
+            ]);
+          }
+
+          frag.appendChild(el('div', 'subhead', 'Upcoming Reminders'));
+          if (!reminders.length) {
+            frag.appendChild(el('p', 'empty', 'No scheduled reminders.'));
+          } else {
+            const ul = el('ul', 'item-list');
+            for (const rem of reminders.slice(0, 6)) {
+              const li = el('li', 'item-row');
+              const top = el('div', 'item-top');
+              top.appendChild(
+                el('span', 'item-title', `#${rem.number} ${rem.message}`),
+              );
+              const when = fmtDateTime(rem.dueAt, data.timezone);
+              top.appendChild(
+                el(
+                  'span',
+                  'item-meta',
+                  rem.recurrence
+                    ? `${when} · ${rem.recurrence.toLowerCase()}`
+                    : when,
+                ),
+              );
+              li.appendChild(top);
+              ul.appendChild(li);
+            }
+            frag.appendChild(ul);
+          }
+
+          frag.appendChild(el('div', 'subhead', 'Recent Ideas & Notes'));
+          if (!ideas.length) {
+            frag.appendChild(
+              el('p', 'empty', 'No saved notes yet. Use /note in Telegram.'),
+            );
+          } else {
+            const ul = el('ul', 'item-list');
+            for (const idea of ideas.slice(0, 6)) {
+              const li = el('li', 'item-row');
+              const top = el('div', 'item-top');
+              top.appendChild(
+                el('span', 'item-title', `#${idea.number} ${idea.title}`),
+              );
+              top.appendChild(
+                el(
+                  'span',
+                  'item-meta',
+                  fmtDateTime(idea.createdAt, data.timezone),
+                ),
+              );
+              li.appendChild(top);
+              if (idea.excerpt && idea.excerpt !== idea.title) {
+                li.appendChild(el('div', 'item-sub', idea.excerpt));
+              }
+              ul.appendChild(li);
+            }
+            frag.appendChild(ul);
+          }
+
+          container.replaceChildren(frag);
+        }
+
+        function renderTelegram(data) {
+          const container = document.getElementById('tg-body');
+          const meta = document.getElementById('tg-meta');
+          const tg = data.telegram || {
+            status: 'setup_needed',
+            note: '',
+            unreadDialogs: [],
+            posts: [],
+          };
+          meta.textContent = tg.status;
+
+          const frag = document.createDocumentFragment();
+          if (tg.note) {
+            frag.appendChild(el('p', 'empty', tg.note));
+          }
+
+          frag.appendChild(el('div', 'subhead', 'Unread DMs & Groups'));
+          if (!tg.unreadDialogs || !tg.unreadDialogs.length) {
+            frag.appendChild(el('p', 'empty', 'No unread dialogs reported.'));
+          } else {
+            const ul = el('ul', 'item-list');
+            for (const d of tg.unreadDialogs) {
+              const li = el('li', 'item-row');
+              const top = el('div', 'item-top');
+              const badge = d.kind === 'group' ? '[group] ' : '[dm] ';
+              top.appendChild(el('span', 'item-title', `${badge}${d.title}`));
+              top.appendChild(
+                el('span', 'item-meta', `${d.unreadCount} unread`),
+              );
+              li.appendChild(top);
+              if (d.lastPreview) {
+                li.appendChild(el('div', 'item-sub', d.lastPreview));
+              }
+              ul.appendChild(li);
+            }
+            frag.appendChild(ul);
+          }
+
+          frag.appendChild(el('div', 'subhead', 'Channel Posts'));
+          if (!tg.posts || !tg.posts.length) {
+            frag.appendChild(el('p', 'empty', 'No synced channel posts yet.'));
+          } else {
+            const ul = el('ul', 'item-list');
+            for (const post of tg.posts.slice(0, 12)) {
+              const li = el('li', 'item-row');
+              const top = el('div', 'item-top');
+              const href = safeHref(post.url);
+              if (href) {
+                const a = el('a', 'item-title item-link', `@${post.channel}`);
+                a.href = href;
+                a.target = '_blank';
+                a.rel = 'noopener noreferrer';
+                top.appendChild(a);
+              } else {
+                top.appendChild(el('span', 'item-title', `@${post.channel}`));
+              }
+              top.appendChild(
+                el(
+                  'span',
+                  'item-meta',
+                  fmtDateTime(post.publishedAt, data.timezone),
+                ),
+              );
+              li.appendChild(top);
+              if (post.excerpt) {
+                li.appendChild(el('div', 'item-sub', post.excerpt));
+              }
+              ul.appendChild(li);
+            }
+            frag.appendChild(ul);
+          }
+
+          container.replaceChildren(frag);
+        }
+
+        function renderJobs(data) {
+          const container = document.getElementById('jobs-body');
+          const meta = document.getElementById('jobs-meta');
+          const jobs = data.jobs || {
+            status: 'setup_needed',
+            note: '',
+            hhJobs: [],
+            telegramJobs: [],
+            trackedJobs: [],
+          };
+          meta.textContent = `${jobs.hhJobs.length} HH · ${jobs.telegramJobs.length} TG`;
+
+          const frag = document.createDocumentFragment();
+          if (jobs.note) {
+            frag.appendChild(el('p', 'empty', jobs.note));
+          }
+
+          if (activeJobTab === 'hh') {
+            if (!jobs.hhJobs.length) {
+              frag.appendChild(el('p', 'empty', 'No HH email vacancies yet.'));
+            } else {
+              const ul = el('ul', 'item-list');
+              for (const job of jobs.hhJobs) {
+                const li = el('li', 'item-row');
+                const top = el('div', 'item-top');
+                const href = safeHref(job.url);
+                if (href) {
+                  const a = el('a', 'item-title item-link', job.title);
+                  a.href = href;
+                  a.target = '_blank';
+                  a.rel = 'noopener noreferrer';
+                  top.appendChild(a);
+                } else {
+                  top.appendChild(el('span', 'item-title', job.title));
+                }
+                top.appendChild(
+                  el('span', 'score-badge', `score ${job.score}`),
+                );
+                li.appendChild(top);
+                const tags = el('div', 'tag-row');
+                tags.appendChild(
+                  el('span', '', fmtDateTime(job.foundAt, data.timezone)),
+                );
+                for (const tag of job.tags || []) {
+                  tags.appendChild(el('span', '', `#${tag}`));
+                }
+                li.appendChild(tags);
+                ul.appendChild(li);
+              }
+              frag.appendChild(ul);
+            }
+          } else if (activeJobTab === 'tg') {
+            if (!jobs.telegramJobs.length) {
+              frag.appendChild(
+                el('p', 'empty', 'No Telegram SWE job posts found yet.'),
+              );
+            } else {
+              const ul = el('ul', 'item-list');
+              for (const job of jobs.telegramJobs) {
+                const li = el('li', 'item-row');
+                const top = el('div', 'item-top');
+                const href = safeHref(job.url);
+                if (href) {
+                  const a = el(
+                    'a',
+                    'item-title item-link',
+                    `@${job.channel} — ${job.excerpt.slice(0, 90)}`,
+                  );
+                  a.href = href;
+                  a.target = '_blank';
+                  a.rel = 'noopener noreferrer';
+                  top.appendChild(a);
+                } else {
+                  top.appendChild(el('span', 'item-title', `@${job.channel}`));
+                }
+                top.appendChild(
+                  el('span', 'score-badge', `score ${job.score}`),
+                );
+                li.appendChild(top);
+                li.appendChild(el('div', 'item-sub', job.excerpt));
+                const tags = el('div', 'tag-row');
+                tags.appendChild(
+                  el('span', '', fmtDateTime(job.publishedAt, data.timezone)),
+                );
+                for (const tag of job.tags || []) {
+                  tags.appendChild(el('span', '', `#${tag}`));
+                }
+                li.appendChild(tags);
+                ul.appendChild(li);
+              }
+              frag.appendChild(ul);
+            }
+          } else {
+            if (!jobs.trackedJobs.length) {
+              frag.appendChild(
+                el(
+                  'p',
+                  'empty',
+                  'No tracked jobs yet. Use /jobsave <hh-url> in Telegram.',
+                ),
+              );
+            } else {
+              const ul = el('ul', 'item-list');
+              for (const job of jobs.trackedJobs) {
+                const li = el('li', 'item-row');
+                const top = el('div', 'item-top');
+                const href = safeHref(job.sourceUrl);
+                const label = `#${job.number} Vacancy ${job.vacancyId}`;
+                if (href) {
+                  const a = el('a', 'item-title item-link', label);
+                  a.href = href;
+                  a.target = '_blank';
+                  a.rel = 'noopener noreferrer';
+                  top.appendChild(a);
+                } else {
+                  top.appendChild(el('span', 'item-title', label));
+                }
+                top.appendChild(el('span', 'item-meta', job.status));
+                li.appendChild(top);
+                if (job.note) {
+                  li.appendChild(el('div', 'item-sub', job.note));
+                }
+                ul.appendChild(li);
+              }
+              frag.appendChild(ul);
+            }
+          }
+
+          container.replaceChildren(frag);
+        }
+
+        function renderEmails(data) {
+          const container = document.getElementById('emails-body');
+          const meta = document.getElementById('emails-meta');
+          const emails = data.emails || {
+            status: 'setup_needed',
+            note: '',
+            items: [],
+          };
+          meta.textContent = emails.status;
+
+          const frag = document.createDocumentFragment();
+          if (emails.note) {
+            frag.appendChild(el('p', 'empty', emails.note));
+          }
+          if (!emails.items || !emails.items.length) {
+            if (!emails.note) {
+              frag.appendChild(
+                el('p', 'empty', 'No unread non-HH emails found.'),
+              );
+            }
+          } else {
+            const ul = el('ul', 'item-list');
+            for (const mail of emails.items) {
+              const li = el('li', 'item-row');
+              const top = el('div', 'item-top');
+              const href = safeHref(mail.url);
+              if (href) {
+                const a = el('a', 'item-title item-link', mail.title);
+                a.href = href;
+                a.target = '_blank';
+                a.rel = 'noopener noreferrer';
+                top.appendChild(a);
+              } else {
+                top.appendChild(el('span', 'item-title', mail.title));
+              }
+              top.appendChild(
+                el(
+                  'span',
+                  'item-meta',
+                  fmtDateTime(mail.timestamp, data.timezone),
+                ),
+              );
+              li.appendChild(top);
+              if (mail.detail) {
+                li.appendChild(el('div', 'item-sub', mail.detail));
+              }
+              ul.appendChild(li);
+            }
+            frag.appendChild(ul);
+          }
+          container.replaceChildren(frag);
+        }
+
+        function renderXNews(data) {
+          const container = document.getElementById('x-body');
+          const meta = document.getElementById('x-meta');
+          const xNews = data.xNews || {
+            status: 'setup_needed',
+            fetchedAt: null,
+            note: '',
+            items: [],
+          };
+          meta.textContent = xNews.fetchedAt
+            ? fmtClock(xNews.fetchedAt, data.timezone)
+            : xNews.status;
+
+          const frag = document.createDocumentFragment();
+          if (xNews.note) {
+            frag.appendChild(el('p', 'empty', xNews.note));
+          }
+          if (xNews.items && xNews.items.length) {
+            const ul = el('ul', 'item-list');
+            for (const item of xNews.items) {
+              const li = el('li', 'item-row');
+              const href = safeHref(item.url);
+              if (href) {
+                const a = el('a', 'item-title item-link', href);
+                a.href = href;
+                a.target = '_blank';
+                a.rel = 'noopener noreferrer';
+                li.appendChild(a);
+              } else {
+                li.appendChild(el('span', 'item-title', item.url));
+              }
+              ul.appendChild(li);
+            }
+            frag.appendChild(ul);
+          }
+          container.replaceChildren(frag);
+        }
+
+        function renderReading(data) {
+          const container = document.getElementById('reading-body');
+          const meta = document.getElementById('reading-meta');
+          const daily = data.dailyArticles || { date: '', tech: [], life: [] };
+          meta.textContent = daily.date || '';
+
+          const buildCol = (heading, items, emptyText) => {
+            const col = el('div');
+            col.appendChild(el('div', 'subhead', heading));
+            if (!items || !items.length) {
+              col.appendChild(el('p', 'empty', emptyText));
+              return col;
+            }
+            const ul = el('ul', 'item-list');
+            for (const art of items) {
+              const li = el('li', 'item-row');
+              const top = el('div', 'item-top');
+              const href = safeHref(art.url);
+              if (href) {
+                const a = el('a', 'item-title item-link', art.source);
+                a.href = href;
+                a.target = '_blank';
+                a.rel = 'noopener noreferrer';
+                top.appendChild(a);
+              } else {
+                top.appendChild(el('span', 'item-title', art.source));
+              }
+              top.appendChild(
+                el(
+                  'span',
+                  'item-meta',
+                  fmtDateTime(art.publishedAt, data.timezone),
+                ),
+              );
+              li.appendChild(top);
+              if (art.excerpt) {
+                li.appendChild(el('div', 'item-sub', art.excerpt));
+              }
+              ul.appendChild(li);
+            }
+            col.appendChild(ul);
+            return col;
+          };
+
+          container.replaceChildren(
+            buildCol(
+              'Tech & AI',
+              daily.tech,
+              'No Tech & AI reading items curated yet today.',
+            ),
+            buildCol(
+              'Life & Self-Improvement',
+              daily.life,
+              'No Life & Self-Improvement items curated yet today.',
+            ),
+          );
+        }
+
+        function renderSummary(data) {
+          const todos = data.todos || {
+            overdue: [],
+            today: [],
+            upcoming: [],
+            noDeadline: [],
+          };
+          const openTotal =
+            todos.overdue.length +
+            todos.today.length +
+            todos.upcoming.length +
+            todos.noDeadline.length;
+          const dueNow = todos.overdue.length + todos.today.length;
+          document.getElementById('stat-todos').textContent =
+            `${openTotal} / ${dueNow}`;
+
+          const unreadTotal = (data.telegram?.unreadDialogs || []).reduce(
+            (sum, d) => sum + (Number(d.unreadCount) || 0),
+            0,
+          );
+          document.getElementById('stat-tg').textContent = String(unreadTotal);
+
+          const sweHh = (data.jobs?.hhJobs || []).filter(
+            (j) => j.isSoftwareEngineer,
+          ).length;
+          document.getElementById('stat-jobs').textContent = String(sweHh);
+
+          document.getElementById('stat-emails').textContent = String(
+            (data.emails?.items || []).length,
+          );
+
+          const b = data.budget || { spentUsd: 0, limitUsd: 10 };
+          document.getElementById('stat-budget').textContent =
+            `$${Number(b.spentUsd).toFixed(2)} / $${Number(b.limitUsd).toFixed(2)}`;
+        }
+
+        function renderAll(data) {
+          latestData = data;
+          const updated = fmtClock(data.generatedAt, data.timezone);
+          const next = fmtClock(data.nextRefreshAt, data.timezone);
+          liveStatus.textContent = `Updated ${updated} · Next ${next} (${data.timezone})`;
+          renderSummary(data);
+          renderTodos(data);
+          renderTelegram(data);
+          renderJobs(data);
+          renderEmails(data);
+          renderXNews(data);
+          renderReading(data);
+        }
+
+        async function loadDashboard() {
+          try {
+            const res = await fetch(`/api/dashboard${tokenSuffix}`, {
+              cache: 'no-store',
+            });
+            if (!res.ok) {
+              throw new Error(`HTTP ${res.status}`);
+            }
+            const data = await res.json();
+            errorBanner.hidden = true;
+            renderAll(data);
+          } catch (err) {
+            errorBanner.hidden = false;
+            errorBanner.textContent = `Could not load dashboard snapshot (${err && err.message ? err.message : 'request failed'}).`;
+          }
+        }
+
+        if (refreshBtn) {
+          refreshBtn.addEventListener('click', async () => {
+            refreshBtn.disabled = true;
+            refreshBtn.textContent = 'Refreshing…';
+            try {
+              const res = await fetch(`/api/dashboard/refresh${tokenSuffix}`, {
+                method: 'POST',
+                cache: 'no-store',
+              });
+              if (res.status === 429) {
+                errorBanner.hidden = false;
+                errorBanner.textContent =
+                  'Refresh is limited to once every 30 seconds.';
+                return;
+              }
+              if (!res.ok) {
+                throw new Error(`HTTP ${res.status}`);
+              }
+              const data = await res.json();
+              errorBanner.hidden = true;
+              renderAll(data);
+            } catch (err) {
+              errorBanner.hidden = false;
+              errorBanner.textContent = `Refresh failed (${err && err.message ? err.message : 'error'}).`;
+            } finally {
+              refreshBtn.disabled = false;
+              refreshBtn.textContent = 'Refresh';
+            }
+          });
+        }
+
+        document.querySelectorAll('[data-job-tab]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            activeJobTab = btn.getAttribute('data-job-tab') || 'hh';
+            document.querySelectorAll('[data-job-tab]').forEach((t) => {
+              const active = t === btn;
+              t.classList.toggle('is-active', active);
+              t.setAttribute('aria-selected', String(active));
+            });
+            if (latestData) renderJobs(latestData);
+          });
+        });
+
+        document.querySelectorAll('[data-section]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            activeSection = btn.getAttribute('data-section') || 'all';
+            document.querySelectorAll('[data-section]').forEach((b) => {
+              b.classList.toggle('is-active', b === btn);
+            });
+            document.querySelectorAll('.panel[data-group]').forEach((panel) => {
+              const group = panel.getAttribute('data-group');
+              panel.hidden = activeSection !== 'all' && group !== activeSection;
+            });
+          });
+        });
+
+        loadDashboard();
+        setInterval(loadDashboard, 5 * 60 * 1000);
+      })();
+    </script>
+  </body>
+</html>

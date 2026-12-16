@@ -97,6 +97,7 @@ export class KnowledgeService {
       this.config.values.GOOGLE_TOKEN_KEY,
       this.config.values.MTPROTO_API_HASH,
       this.config.values.MTPROTO_SESSION_KEY,
+      this.config.values.DASHBOARD_TOKEN,
     ])
       if (secret.length >= 8) result = result.split(secret).join('[redacted]');
     return clean(result, 400);

@@ -529,6 +529,27 @@ const schema = z
       .default('false')
       .transform((value) => value === 'true'),
     MTPROTO_SEND_ALLOWLIST: mtprotoSendAllowlist,
+    DASHBOARD_ENABLED: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((value) => value === 'true'),
+    DASHBOARD_REFRESH_MINUTES: z.coerce
+      .number()
+      .int()
+      .min(15)
+      .max(1440)
+      .default(60),
+    DASHBOARD_X_INTERVAL_HOURS: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(24)
+      .default(6),
+    DASHBOARD_TOKEN: optionalSecret,
+    TODO_REMINDER_ENABLED: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((value) => value === 'true'),
   })
   .superRefine((value, ctx) => {
     if (

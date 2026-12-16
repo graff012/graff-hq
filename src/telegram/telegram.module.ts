@@ -21,6 +21,7 @@ import { OpsModule } from '../ops/ops.module.js';
 import { KnowledgeModule } from '../knowledge/knowledge.module.js';
 import { MediaModule } from '../media/media.module.js';
 import { MtprotoModule } from '../research/mtproto.module.js';
+import { DashboardModule } from '../dashboard/dashboard.module.js';
 
 @Module({
   imports: [
@@ -34,6 +35,7 @@ import { MtprotoModule } from '../research/mtproto.module.js';
     KnowledgeModule,
     MediaModule,
     MtprotoModule,
+    DashboardModule,
   ],
   providers: [
     Inbox,

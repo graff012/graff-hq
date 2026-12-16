@@ -72,6 +72,7 @@ export class Orchestrator {
       v.MTPROTO_SESSION_KEY,
       v.ODOO_API_KEY,
       v.XAI_API_KEY,
+      v.DASHBOARD_TOKEN,
       v.DATABASE_URL,
       v.REDIS_URL,
       ...(this.config.odooInstances ?? []).map((instance) => instance.apiKey),
