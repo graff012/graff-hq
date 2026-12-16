@@ -57,6 +57,8 @@ describe('SiteController', () => {
     expect(html).toContain('IMPORTANT EMAILS');
     expect(html).toContain('X.COM AI &amp; TECH');
     expect(html).toContain('DAILY READING · TECH &amp; LIFE');
+    expect(html).toContain('job-link');
+    expect(html).toContain('summaryLine');
     expect(html).not.toContain('innerHTML');
   });
 

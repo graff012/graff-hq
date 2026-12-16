@@ -10,6 +10,15 @@ export interface SweJobScore {
   tags: string[];
 }
 
+export interface ExtractedJobFields {
+  role: string;
+  company: string | null;
+  experience: string | null;
+  salary: string | null;
+  location: string | null;
+  summaryLine: string;
+}
+
 export type ChannelCategory = 'job' | 'tech' | 'life';
 
 interface WeightedRule {
@@ -251,6 +260,22 @@ const NON_SWE_TERMS = [
   'официант',
 ];
 
+const NON_SWE_PROMO_ROLES = [
+  'videograf',
+  'montaj',
+  'montajchi',
+  'smm',
+  'targetolog',
+  'grafik dizayner',
+  'motion dizayner',
+  'kopirayter',
+  'sotuv menejeri',
+  'kuryer',
+  'haydovchi',
+  'buxgalter',
+  'kassir',
+];
+
 function matchProfileTerm(lowerText: string, rawTerm: string): boolean {
   const term = rawTerm.trim().toLowerCase();
   if (!term) return false;
@@ -260,6 +285,101 @@ function matchProfileTerm(lowerText: string, rawTerm: string): boolean {
   return lowerText.includes(term);
 }
 
+/** Detect candidate / job-seeker posts ("looking for a job") across UZ, RU, and EN. */
+export function isJobSeekerPost(text: string): boolean {
+  const lower = text.trim().toLowerCase();
+  if (!lower) return false;
+
+  // Uzbek candidate templates and phrases
+  if (
+    lower.includes('ish joyi kerak') ||
+    lower.includes('ish izlayapman') ||
+    lower.includes('ish qidiryapman') ||
+    lower.includes('shogird kerak') ||
+    lower.includes('ustoz kerak') ||
+    lower.includes('stajirovka izlayapman') ||
+    lower.includes('amaliyot izlayapman') ||
+    /kasbi\s*[:—-]\s*vaqtincha\s+ishsiz/u.test(lower) ||
+    /(?:^|[^\p{L}\p{N}])#(?:xodim|ishkerak|ish_kerak)(?![\p{L}\p{N}])/u.test(
+      lower,
+    )
+  ) {
+    return true;
+  }
+
+  // Classic @ustozshogird candidate card: "Xodim:" paired with "Yosh:" / "Texnologiya:" / "Aloqa:"
+  if (
+    /(?:^|[^\p{L}\p{N}])xodim\s*[:—-]/u.test(lower) &&
+    /(?:^|[^\p{L}\p{N}])(?:yosh|texnologiya|aloqa)\s*[:—-]/u.test(lower)
+  ) {
+    return true;
+  }
+
+  // Russian job-seeker phrases (avoiding false positives on hiring "Резюме: @hr_contact")
+  if (
+    lower.includes('ищу работу') ||
+    lower.includes('в поиске работы') ||
+    lower.includes('рассмотрю предложения') ||
+    lower.includes('ищу стажировку') ||
+    lower.includes('ищу проект') ||
+    /(?:^|[^\p{L}\p{N}])#резюме(?![\p{L}\p{N}])/u.test(lower) ||
+    /(?:^|[^\p{L}\p{N}])резюме\s*:(?!\s*(?:@|https?:\/\/|t\.me\/|[a-z0-9._%+-]+@))/iu.test(
+      lower,
+    )
+  ) {
+    return true;
+  }
+
+  // English job-seeker phrases
+  if (
+    lower.includes('looking for a job') ||
+    lower.includes('seeking a role') ||
+    lower.includes('open to work') ||
+    /(?:^|[^\p{L}\p{N}])#opentowork(?![\p{L}\p{N}])/u.test(lower) ||
+    wordMatch(lower, 'hire me') ||
+    wordMatch(lower, 'my resume')
+  ) {
+    return true;
+  }
+
+  return false;
+}
+
+/** Reject IT quizzes, course/bootcamp ads, and pure non-SWE roles when no clear SWE role is present. */
+export function isNonJobPromoOrQuiz(text: string): boolean {
+  const raw = text.trim();
+  if (!raw) return false;
+  const lower = raw.toLowerCase();
+
+  // IT quizzes
+  if (
+    lower.includes('kunlik it 5 savol') ||
+    /(?:^|[^\p{L}\p{N}])savol\s*:/u.test(lower) ||
+    wordMatch(lower, 'quiz')
+  ) {
+    return true;
+  }
+
+  // Course / bootcamp ads
+  if (
+    lower.includes('kursga yoziling') ||
+    lower.includes('bepul dars') ||
+    wordMatch(lower, 'vebinar') ||
+    lower.includes('bootcampga qabul')
+  ) {
+    return true;
+  }
+
+  const hasClearSweRole = CORE_RULES.some(
+    (rule) => rule.category === 'role' && rule.match(raw, lower),
+  );
+  if (hasClearSweRole) return false;
+
+  return NON_SWE_PROMO_ROLES.some((role) =>
+    role.includes(' ') ? lower.includes(role) : wordMatch(lower, role),
+  );
+}
+
 /** Deterministically score a job listing for Software Engineering relevance ($0 AI cost). */
 export function scoreSoftwareEngineerJob(
   text: string,
@@ -267,6 +387,9 @@ export function scoreSoftwareEngineerJob(
 ): SweJobScore {
   const raw = text.trim();
   if (!raw) return { score: 0, isSoftwareEngineer: false, tags: [] };
+  if (isJobSeekerPost(raw) || isNonJobPromoOrQuiz(raw)) {
+    return { score: 0, isSoftwareEngineer: false, tags: [] };
+  }
   const lower = raw.toLowerCase();
 
   let score = 0;
@@ -327,8 +450,185 @@ export function scoreSoftwareEngineerJob(
 
   return {
     score: normalized,
-    isSoftwareEngineer: normalized >= 15,
+    isSoftwareEngineer: hasTechOrRole && normalized >= 15,
     tags,
+  };
+}
+
+const JOB_FIELD_STOP_LOOKAHEAD = String.raw`(?=\s+(?:Kompaniya|Company|Компания|Idora|Tajriba|Experience|Опыт(?:\s+работы)?|Maosh|Salary|Зарплата|Оклад|З\/П|Narxi|Manzil|Hudud|Location|Локация|Work\s*format|Format|Формат|Texnologiya|Ko['’\x60]?nikmalar|Stack|Стек|Skills|Employment|Responsibilities|Talablar|Requirements|Требования|Aloqa|Contact|Контакты|Telegram|TG|CV|Резюме|Vazifalar|Duties|Обязанности|Batafsil|Obuna)\s*[:—-]|[\n|•]|,(?=\s|$)|$)`;
+
+function truncatePlain(value: string, max: number): string {
+  const cleaned = value
+    .replace(/\s+/g, ' ')
+    .replace(/^[-–—:;|•,\s]+|[-–—:;|•,\s]+$/g, '')
+    .trim();
+  if (!cleaned) return '';
+  const chars = [...cleaned];
+  if (chars.length <= max) return cleaned;
+  return `${chars
+    .slice(0, Math.max(1, max - 1))
+    .join('')
+    .trim()}…`;
+}
+
+function stripDecorationsKeepDelimiters(text: string): string {
+  return text
+    .replace(/\r\n?/g, '\n')
+    .replace(/\p{Extended_Pictographic}|[\uFE0E\uFE0F\u200D]/gu, ' ')
+    .replace(/#[\p{L}\p{N}_-]+/gu, ' ')
+    .replace(/[●▪▫▸▹◆◇★☆✓✔✦✧━─│┌┐└┘├┤┬┴┼]/gu, ' ')
+    .split('\n')
+    .map((line) => line.replace(/[ \t]+/g, ' ').trim())
+    .filter(Boolean)
+    .join('\n');
+}
+
+function normalizeExperience(rawExp: string): string | null {
+  const rangeMatch =
+    /(\d+)\s*[-–—]\s*(\d+)\s*(?:yil|years?|yrs?|лет|года|год)/iu.exec(rawExp);
+  if (rangeMatch) {
+    return `${rangeMatch[1]}-${rangeMatch[2]}y exp`;
+  }
+  const plusMatch = /(\d+)\+\s*(?:yil|years?|yrs?|лет|года|год)/iu.exec(rawExp);
+  if (plusMatch) {
+    return `${plusMatch[1]}+ yrs exp`;
+  }
+  const clean = truncatePlain(rawExp, 30);
+  return clean || null;
+}
+
+function normalizeSalary(rawSalary: string): string | null {
+  if (/kelishil|договор|negotiable/iu.test(rawSalary)) {
+    return 'Negotiable';
+  }
+  const clean = truncatePlain(rawSalary, 35);
+  return clean || null;
+}
+
+function normalizeLocation(rawLocation: string): string | null {
+  const normalized = rawLocation
+    .replace(/toshkent|ташкент/giu, 'Tashkent')
+    .replace(/o['’`]?zbekiston|узбекистан/giu, 'Uzbekistan')
+    .replace(/masofaviy|удаленн?о|удалённо|удаленка/giu, 'Remote');
+  const clean = truncatePlain(normalized, 40);
+  return clean || null;
+}
+
+/** Deterministically extract clean plain-text fields from a job post without AI. */
+export function extractJobSummary(text: string): ExtractedJobFields {
+  const cleaned = stripDecorationsKeepDelimiters(text);
+  if (!cleaned) {
+    return {
+      role: 'Software Engineer',
+      company: null,
+      experience: null,
+      salary: null,
+      location: null,
+      summaryLine: 'Details in post',
+    };
+  }
+
+  const companyMatch = new RegExp(
+    String.raw`(?:Kompaniya|Company|Компания|Idora)\s*[:—-]\s*(.+?)${JOB_FIELD_STOP_LOOKAHEAD}`,
+    'iu',
+  ).exec(cleaned);
+  const company = companyMatch
+    ? truncatePlain(companyMatch[1]!, 50) || null
+    : null;
+
+  const expLabeled = new RegExp(
+    String.raw`(?:Tajriba|Experience|Опыт(?:\s+работы)?)\s*[:—-]\s*(.+?)${JOB_FIELD_STOP_LOOKAHEAD}`,
+    'iu',
+  ).exec(cleaned);
+  let experience: string | null = expLabeled
+    ? normalizeExperience(expLabeled[1]!)
+    : null;
+  if (!experience) {
+    const inlineExp =
+      /(\d+\s*[-–—]\s*\d+|\d+\+)\s*(?:yil|years?|yrs?|лет|года|год)/iu.exec(
+        cleaned,
+      );
+    if (inlineExp) {
+      experience = normalizeExperience(inlineExp[0]);
+    }
+  }
+
+  const salaryLabeled = new RegExp(
+    String.raw`(?:Maosh|Salary|Зарплата|Оклад|З\/П|Narxi)\s*[:—-]\s*(.+?)${JOB_FIELD_STOP_LOOKAHEAD}`,
+    'iu',
+  ).exec(cleaned);
+  let salary: string | null = salaryLabeled
+    ? normalizeSalary(salaryLabeled[1]!)
+    : null;
+  if (!salary) {
+    const inlineSalary =
+      /(?:from\s+|ot\s+|от\s+|up\s+to\s+|до\s+)?\$\s*\d[\d\s,.]*(?:\s*[-–—]\s*\$?\s*\d[\d\s,.]*)?(?:\s*(?:k|USD))?|\d[\d\s,.]*(?:\s*[-–—]\s*\d[\d\s,.]*)?\s*(?:USD|\$)/iu.exec(
+        cleaned,
+      );
+    if (inlineSalary) {
+      salary = normalizeSalary(inlineSalary[0]);
+    }
+  }
+
+  const locLabeled = new RegExp(
+    String.raw`(?:Manzil|Hudud|Location|Локация|Work\s*format|Format|Формат)\s*[:—-]\s*(.+?)${JOB_FIELD_STOP_LOOKAHEAD}`,
+    'iu',
+  ).exec(cleaned);
+  let location: string | null = locLabeled
+    ? normalizeLocation(locLabeled[1]!)
+    : null;
+  if (!location) {
+    const locParts: string[] = [];
+    if (/tashkent|toshkent|ташкент/iu.test(cleaned)) locParts.push('Tashkent');
+    else if (/uzbekistan|узбекистан|o['’`]?zbekiston/iu.test(cleaned)) {
+      locParts.push('Uzbekistan');
+    }
+    if (/\bremote\b|masofaviy|удаленн?о|удалённо|удаленка/iu.test(cleaned)) {
+      locParts.push('Remote');
+    }
+    if (locParts.length > 0) {
+      location = truncatePlain(locParts.join(' / '), 40) || null;
+    }
+  }
+
+  const firstFieldMatch =
+    /(?:Kompaniya|Company|Компания|Idora|Tajriba|Experience|Опыт(?:\s+работы)?|Maosh|Salary|Зарплата|Оклад|З\/П|Narxi|Manzil|Hudud|Location|Локация|Work\s*format|Format|Формат)\s*[:—-]/iu.exec(
+      cleaned,
+    );
+  const roleRegion = firstFieldMatch
+    ? cleaned.slice(0, firstFieldMatch.index)
+    : cleaned;
+  const segments = roleRegion
+    .split(/[\n•|]+/)
+    .map((segment) =>
+      segment
+        .replace(
+          /^(?:vakansiya|вакансия|ishga\s+taklif|ish\s+o['’`]?rni|job\s+opening|position|lavozim|должность)\s*[:—-]?\s*/iu,
+          '',
+        )
+        .replace(
+          /(?:\s+(?:kerak|требуется|vakansiya|вакансия))+[.!:;,\s-]*$/iu,
+          '',
+        )
+        .trim(),
+    )
+    .filter(Boolean);
+
+  const role = truncatePlain(segments[0] ?? '', 85) || 'Software Engineer';
+
+  const summaryParts = [company, experience, salary, location].filter(
+    (part): part is string => Boolean(part),
+  );
+  const summaryLine =
+    summaryParts.length > 0 ? summaryParts.join(' · ') : 'Details in post';
+
+  return {
+    role,
+    company,
+    experience,
+    salary,
+    location,
+    summaryLine,
   };
 }
 

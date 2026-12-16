@@ -770,7 +770,7 @@
         align-items: flex-start;
         justify-content: space-between;
         gap: 14px;
-        padding: 12px 8px;
+        padding: 12px 10px;
         border-bottom: 1px solid var(--border);
         min-width: 0;
       }
@@ -781,6 +781,24 @@
 
       .job-row:hover {
         background: var(--pane-hover);
+      }
+
+      .job-link {
+        border-left: 2px solid transparent;
+        cursor: pointer;
+        transition:
+          background 0.12s ease,
+          border-color 0.12s ease;
+      }
+
+      .job-link:hover {
+        background: var(--pane-hover);
+        border-left-color: var(--accent);
+        color: inherit;
+      }
+
+      .job-link:hover .job-title {
+        color: var(--accent);
       }
 
       .job-main {
@@ -794,6 +812,14 @@
         font-size: 13.5px;
         color: var(--fg);
         margin-bottom: 4px;
+      }
+
+      .job-meta-line {
+        font-family: var(--font-mono);
+        font-size: 11.5px;
+        color: var(--muted);
+        margin: 0;
+        overflow-wrap: anywhere;
       }
 
       .tag-row {
@@ -1669,6 +1695,32 @@
           const panel = document.getElementById('jobs-panel');
           const frag = document.createDocumentFragment();
 
+          function makeJobRow(
+            href,
+            titleText,
+            metaText,
+            badgeText,
+            badgeClass,
+          ) {
+            const safeUrl = safeHttpsHref(href);
+            const row = el(
+              safeUrl ? 'a' : 'div',
+              safeUrl ? 'job-row job-link' : 'job-row',
+            );
+            if (safeUrl) {
+              row.href = safeUrl;
+              row.target = '_blank';
+              row.rel = 'noopener noreferrer';
+            }
+            const main = el('div', 'job-main');
+            main.append(
+              el('div', 'job-title', titleText),
+              el('div', 'job-meta-line', metaText),
+            );
+            row.append(main, el('span', badgeClass, badgeText));
+            return row;
+          }
+
           if (activeJobTab === 'hh') {
             if (!hhJobs.length) {
               frag.appendChild(
@@ -1676,35 +1728,26 @@
               );
             } else {
               for (const j of hhJobs) {
-                const row = el('div', 'job-row');
-                const main = el('div', 'job-main');
-                const titleWrap = el('div', 'job-title');
-                const href = safeHttpsHref(j.url);
-                if (href) {
-                  const a = el('a', '', j.title);
-                  a.href = href;
-                  a.target = '_blank';
-                  a.rel = 'noopener noreferrer';
-                  titleWrap.appendChild(a);
-                } else {
-                  titleWrap.textContent = j.title;
-                }
-                const meta = el(
-                  'div',
-                  'muted-line',
-                  `hh.uz · ${fmtDateTime(j.foundAt, data.timezone)}`,
+                const summary =
+                  j.summaryLine && j.summaryLine !== 'Details in post'
+                    ? j.summaryLine
+                    : '';
+                const metaText = [
+                  summary,
+                  'hh.uz',
+                  fmtDateShort(j.foundAt, data.timezone),
+                ]
+                  .filter(Boolean)
+                  .join(' · ');
+                frag.appendChild(
+                  makeJobRow(
+                    j.url,
+                    j.role || j.title,
+                    metaText,
+                    `${j.score}%`,
+                    'badge badge-score',
+                  ),
                 );
-                main.append(titleWrap, meta);
-                if (j.tags && j.tags.length) {
-                  const tags = el('div', 'tag-row');
-                  for (const tag of j.tags) {
-                    tags.appendChild(el('span', 'badge badge-tag', tag));
-                  }
-                  main.appendChild(tags);
-                }
-                const score = el('span', 'badge badge-score', `${j.score}%`);
-                row.append(main, score);
-                frag.appendChild(row);
               }
             }
           } else if (activeJobTab === 'tg') {
@@ -1714,39 +1757,22 @@
               );
             } else {
               for (const j of tgJobs) {
-                const row = el('div', 'job-row');
-                const main = el('div', 'job-main');
-                const titleWrap = el('div', 'job-title');
-                const headline = `@${j.channel} — ${j.excerpt.slice(0, 90)}`;
-                const href = safeHttpsHref(j.url);
-                if (href) {
-                  const a = el('a', '', headline);
-                  a.href = href;
-                  a.target = '_blank';
-                  a.rel = 'noopener noreferrer';
-                  titleWrap.appendChild(a);
-                } else {
-                  titleWrap.textContent = headline;
-                }
-                const meta = el(
-                  'div',
-                  'muted-line',
-                  `t.me/${j.channel} · ${fmtDateTime(j.publishedAt, data.timezone)}`,
+                const metaText = [
+                  j.summaryLine || 'Details in post',
+                  `@${j.channel}`,
+                  fmtDateTime(j.publishedAt, data.timezone),
+                ]
+                  .filter(Boolean)
+                  .join(' · ');
+                frag.appendChild(
+                  makeJobRow(
+                    j.url,
+                    j.role || j.title || `@${j.channel}`,
+                    metaText,
+                    `${j.score}%`,
+                    'badge badge-score',
+                  ),
                 );
-                main.append(titleWrap, meta);
-                if (j.excerpt && j.excerpt.length > 90) {
-                  main.appendChild(makeClampableText(j.excerpt, 120));
-                }
-                if (j.tags && j.tags.length) {
-                  const tags = el('div', 'tag-row');
-                  for (const tag of j.tags) {
-                    tags.appendChild(el('span', 'badge badge-tag', tag));
-                  }
-                  main.appendChild(tags);
-                }
-                const score = el('span', 'badge badge-score', `${j.score}%`);
-                row.append(main, score);
-                frag.appendChild(row);
               }
             }
           } else {
@@ -1760,32 +1786,21 @@
               );
             } else {
               for (const j of trackedJobs) {
-                const row = el('div', 'job-row');
-                const main = el('div', 'job-main');
-                const titleWrap = el('div', 'job-title');
-                const label = `#${j.number} Vacancy ${j.vacancyId}`;
-                const href = safeHttpsHref(j.sourceUrl);
-                if (href) {
-                  const a = el('a', '', label);
-                  a.href = href;
-                  a.target = '_blank';
-                  a.rel = 'noopener noreferrer';
-                  titleWrap.appendChild(a);
-                } else {
-                  titleWrap.textContent = label;
-                }
-                const meta = el(
-                  'div',
-                  'muted-line',
+                const metaText = [
+                  j.note || '',
                   `updated ${fmtDateTime(j.updatedAt, data.timezone)}`,
+                ]
+                  .filter(Boolean)
+                  .join(' · ');
+                frag.appendChild(
+                  makeJobRow(
+                    j.sourceUrl,
+                    `#${j.number} Vacancy ${j.vacancyId}`,
+                    metaText,
+                    j.status,
+                    'badge badge-tag',
+                  ),
                 );
-                main.append(titleWrap, meta);
-                if (j.note) {
-                  main.appendChild(el('p', 'tg-text', j.note));
-                }
-                const statusBadge = el('span', 'badge badge-tag', j.status);
-                row.append(main, statusBadge);
-                frag.appendChild(row);
               }
             }
           }

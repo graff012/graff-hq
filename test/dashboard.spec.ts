@@ -18,6 +18,9 @@ import {
 } from '../src/dashboard/dashboard.js';
 import {
   classifyChannelPost,
+  extractJobSummary,
+  isJobSeekerPost,
+  isNonJobPromoOrQuiz,
   scoreSoftwareEngineerJob,
 } from '../src/dashboard/swe-scorer.js';
 import { makeConfig } from './helpers.js';
@@ -66,6 +69,118 @@ describe('scoreSoftwareEngineerJob', () => {
       scoreSoftwareEngineerJob('Frontend dasturchi (React, TypeScript)')
         .isSoftwareEngineer,
     ).toBe(true);
+  });
+
+  test('rejects job-seeker posts, quizzes, promos, and location-only text', () => {
+    expect(
+      scoreSoftwareEngineerJob(
+        'Ish joyi kerak: Xodim: Burxoniddin\nYosh: 22\nTexnologiya: Node.js, TypeScript\nAloqa: @burxon',
+      ),
+    ).toEqual({ score: 0, isSoftwareEngineer: false, tags: [] });
+
+    expect(
+      scoreSoftwareEngineerJob('Kunlik IT 5 savol: Backend TypeScript quiz'),
+    ).toEqual({ score: 0, isSoftwareEngineer: false, tags: [] });
+
+    expect(
+      scoreSoftwareEngineerJob('Senior Remote Tashkent Uzbekistan')
+        .isSoftwareEngineer,
+    ).toBe(false);
+  });
+});
+
+describe('isJobSeekerPost & isNonJobPromoOrQuiz & extractJobSummary', () => {
+  test('isJobSeekerPost detects UZ, RU, and EN job seekers without rejecting hiring posts', () => {
+    expect(
+      isJobSeekerPost(
+        'Ish joyi kerak:\nXodim: Burxoniddin\nYosh: 22\nTexnologiya: Node.js, NestJS\nAloqa: @burxon',
+      ),
+    ).toBe(true);
+    expect(isJobSeekerPost('Ish izlayapman, React Frontend dasturchi')).toBe(
+      true,
+    );
+    expect(isJobSeekerPost('#xodim #ish_kerak Python developer')).toBe(true);
+    expect(isJobSeekerPost('Kasbi: Vaqtincha ishsiz, shogird kerak emas')).toBe(
+      true,
+    );
+    expect(
+      isJobSeekerPost('Ищу работу Backend разработчик (Python, PostgreSQL)'),
+    ).toBe(true);
+    expect(isJobSeekerPost('В поиске работы, рассмотрю предложения')).toBe(
+      true,
+    );
+    expect(isJobSeekerPost('Резюме: Middle Go разработчик, опыт 3 года')).toBe(
+      true,
+    );
+    expect(
+      isJobSeekerPost('Looking for a job as Software Engineer #opentowork'),
+    ).toBe(true);
+
+    expect(
+      isJobSeekerPost(
+        'Middle DevOps muhandis kerak\nKompaniya: My Taxi\nTajriba: 1-3 yil',
+      ),
+    ).toBe(false);
+    expect(isJobSeekerPost('Node.js Backend Developer required')).toBe(false);
+    expect(
+      isJobSeekerPost(
+        'Требуется Python разработчик\nКомпания: Uzum\nРезюме: @uzum_hr',
+      ),
+    ).toBe(false);
+  });
+
+  test('isNonJobPromoOrQuiz rejects non-SWE roles, quizzes, and course ads', () => {
+    expect(isNonJobPromoOrQuiz('Videograf kerak, Toshkent')).toBe(true);
+    expect(isNonJobPromoOrQuiz('SMM va targetolog kerak')).toBe(true);
+    expect(isNonJobPromoOrQuiz('Kunlik IT 5 savol: JavaScript closures')).toBe(
+      true,
+    );
+    expect(
+      isNonJobPromoOrQuiz('Bepul dars! Bootcampga qabul, kursga yoziling'),
+    ).toBe(true);
+    expect(
+      isNonJobPromoOrQuiz('Senior Backend Developer (Node.js) required'),
+    ).toBe(false);
+  });
+
+  test('extractJobSummary strips emojis/hashtags and extracts structured plain-text fields', () => {
+    const uzbekPost = `🔥 Vakansiya: Middle DevOps muhandis kerak
+🏢 Kompaniya: My Taxi
+⏱ Tajriba: 1-3 yil
+💰 Maosh: Kelishiladi
+📍 Manzil: Toshkent
+#devops #toshkent #vakansiya`;
+    expect(extractJobSummary(uzbekPost)).toEqual({
+      role: 'Middle DevOps muhandis',
+      company: 'My Taxi',
+      experience: '1-3y exp',
+      salary: 'Negotiable',
+      location: 'Tashkent',
+      summaryLine: 'My Taxi · 1-3y exp · Negotiable · Tashkent',
+    });
+
+    const englishPost = `🚀 Node.js Backend Engineer
+Company: Payme
+Experience: 3+ years
+Salary: $2,000-$3,500
+Location: Remote`;
+    expect(extractJobSummary(englishPost)).toEqual({
+      role: 'Node.js Backend Engineer',
+      company: 'Payme',
+      experience: '3+ yrs exp',
+      salary: '$2,000-$3,500',
+      location: 'Remote',
+      summaryLine: 'Payme · 3+ yrs exp · $2,000-$3,500 · Remote',
+    });
+
+    expect(extractJobSummary('Backend Developer')).toEqual({
+      role: 'Backend Developer',
+      company: null,
+      experience: null,
+      salary: null,
+      location: null,
+      summaryLine: 'Details in post',
+    });
   });
 });
 

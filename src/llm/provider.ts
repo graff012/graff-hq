@@ -18,6 +18,28 @@ export interface ModelResult {
   inputTokens?: number;
   outputTokens?: number;
 }
+export const jobExtractionItemSchema = z.strictObject({
+  id: z.string().min(1).max(64),
+  isHiringSwe: z.boolean(),
+  role: z.string().trim().max(90),
+  company: z.string().trim().max(60).nullable(),
+  experience: z.string().trim().max(35).nullable(),
+  salary: z.string().trim().max(40).nullable(),
+  location: z.string().trim().max(45).nullable(),
+});
+export type JobExtractionItem = z.infer<typeof jobExtractionItemSchema>;
+
+export const jobExtractionBatchSchema = z.strictObject({
+  items: z.array(jobExtractionItemSchema).max(30),
+});
+export type JobExtractionBatch = z.infer<typeof jobExtractionBatchSchema>;
+
+export interface JobExtractionBatchResult {
+  items: JobExtractionItem[];
+  inputTokens?: number;
+  outputTokens?: number;
+}
+
 export interface LlmProvider {
   interpret(
     text: string,
@@ -30,6 +52,12 @@ export interface LlmProvider {
     maxTokens: number,
     timeoutMs?: number,
   ): Promise<WorkSummaryResult>;
+  extractJobs?(
+    data: string,
+    system: string,
+    maxTokens: number,
+    timeoutMs?: number,
+  ): Promise<JobExtractionBatchResult>;
 }
 export const LLM_PROVIDER = Symbol('LlmProvider');
 
@@ -130,6 +158,42 @@ export class OpenAiProvider implements LlmProvider {
       outputTokens: result.usage?.output_tokens,
     };
   }
+
+  async extractJobs(
+    data: string,
+    system: string,
+    maxTokens: number,
+    timeoutMs?: number,
+  ): Promise<JobExtractionBatchResult> {
+    const result = await this.client.responses.create(
+      {
+        model: this.settings.OPENAI_MODEL,
+        instructions: system,
+        input: [{ role: 'user', content: data }],
+        store: false,
+        max_output_tokens: maxTokens,
+        text: {
+          format: {
+            type: 'json_schema',
+            name: 'job_extraction_batch',
+            strict: true,
+            schema: z.toJSONSchema(jobExtractionBatchSchema),
+          },
+        },
+      },
+      { timeout: timeoutMs ?? this.settings.LLM_TIMEOUT_MS },
+    );
+    if (result.status !== 'completed')
+      throw new Error('INCOMPLETE_JOB_EXTRACTION');
+    const parsed = jobExtractionBatchSchema.parse(
+      JSON.parse(result.output_text) as unknown,
+    );
+    return {
+      items: parsed.items,
+      inputTokens: result.usage?.input_tokens,
+      outputTokens: result.usage?.output_tokens,
+    };
+  }
 }
 
 export class DeepSeekProvider implements LlmProvider {
@@ -208,6 +272,41 @@ export class DeepSeekProvider implements LlmProvider {
       throw new Error('INCOMPLETE_WORK_SUMMARY');
     return {
       summary: JSON.parse(choice.message.content) as unknown,
+      inputTokens: result.usage?.prompt_tokens,
+      outputTokens: result.usage?.completion_tokens,
+    };
+  }
+
+  async extractJobs(
+    data: string,
+    system: string,
+    maxTokens: number,
+    timeoutMs?: number,
+  ): Promise<JobExtractionBatchResult> {
+    const result = await this.client.chat.completions.create(
+      {
+        model: this.settings.DEEPSEEK_MODEL,
+        messages: [
+          {
+            role: 'system',
+            content: `${system}\nReturn JSON matching this schema: ${JSON.stringify(z.toJSONSchema(jobExtractionBatchSchema))}`,
+          },
+          { role: 'user', content: data },
+        ],
+        max_tokens: maxTokens,
+        response_format: { type: 'json_object' },
+        ...{ thinking: { type: 'disabled' } },
+      },
+      { timeout: timeoutMs ?? this.settings.LLM_TIMEOUT_MS },
+    );
+    const choice = result.choices[0];
+    if (!choice || choice.finish_reason !== 'stop' || !choice.message.content)
+      throw new Error('INCOMPLETE_JOB_EXTRACTION');
+    const parsed = jobExtractionBatchSchema.parse(
+      JSON.parse(choice.message.content) as unknown,
+    );
+    return {
+      items: parsed.items,
       inputTokens: result.usage?.prompt_tokens,
       outputTokens: result.usage?.completion_tokens,
     };

@@ -8,6 +8,7 @@ import type { Database } from '../src/database/database.js';
 import { DashboardService } from '../src/dashboard/dashboard.js';
 import type { Prisma } from '../src/generated/prisma/client.js';
 import { AiBudget } from '../src/llm/budget.js';
+import type { LlmProvider } from '../src/llm/provider.js';
 import type { MtprotoChannelClient } from '../src/research/mtproto-client.js';
 import type { MtprotoChannelService } from '../src/research/mtproto-channels.js';
 import type { XResearchService } from '../src/research/x-service.js';
@@ -289,15 +290,17 @@ describe('DashboardService (embedded PostgreSQL)', () => {
     expect(res1).not.toBeNull();
     expect(depthsDuringCalls.every((d) => d === 0)).toBe(true);
 
-    // HH jobs sorted with SWE vacancy first, Cashier last
+    // HH jobs filtered to SWE vacancies only (Cashier excluded)
+    expect(res1!.jobs.hhJobs).toHaveLength(1);
     expect(res1!.jobs.hhJobs[0]!.vacancyId).toBe('1002');
     expect(res1!.jobs.hhJobs[0]!.isSoftwareEngineer).toBe(true);
-    expect(res1!.jobs.hhJobs[1]!.vacancyId).toBe('1001');
-    expect(res1!.jobs.hhJobs[1]!.isSoftwareEngineer).toBe(false);
+    expect(res1!.jobs.hhJobs[0]!.role).toContain('Senior Backend Developer');
 
-    // Telegram SWE job included
+    // Telegram SWE job included with structured fields
     expect(res1!.jobs.telegramJobs.length).toBe(1);
     expect(res1!.jobs.telegramJobs[0]!.channel).toBe('uzdev_jobs');
+    expect(res1!.jobs.telegramJobs[0]!.role).toBeTruthy();
+    expect(res1!.jobs.telegramJobs[0]!.summaryLine).toBeTruthy();
 
     // HH email filtered out of Important Emails
     expect(res1!.emails.items.length).toBe(1);
@@ -554,5 +557,232 @@ describe('DashboardService (embedded PostgreSQL)', () => {
     });
     await expect(service.createTodo('Should fail')).rejects.toThrow(UserError);
     await expect(service.toggleTodo(1)).rejects.toThrow(UserError);
+  });
+
+  test('filters job seekers/quizzes/non-SWE, runs budget-bounded AI batch extraction with caching, and falls back deterministically', async () => {
+    const { db, getDepth } = trackedDb();
+    const owner = await embedded.db.user.create({
+      data: {
+        telegramId: ownerTelegramId,
+        timezone: 'Asia/Tashkent',
+        researchCounter: 5,
+      },
+    });
+    await embedded.db.researchItem.createMany({
+      data: [
+        {
+          ownerId: owner.id,
+          number: 1,
+          sourceUrl: 'https://t.me/ustozshogird/101',
+          canonicalUrl: 'https://t.me/ustozshogird/101',
+          sourceDomain: 't.me',
+          note: 'Ish joyi kerak:\nXodim: Burxoniddin\nYosh: 22\nTexnologiya: Node.js, TypeScript\nAloqa: @burxon',
+          origin: 'TELEGRAM_CHANNEL',
+          sourcePublishedAt: new Date('2026-12-16T03:00:00Z'),
+          sourceKey: 'job-seeker-1',
+        },
+        {
+          ownerId: owner.id,
+          number: 2,
+          sourceUrl: 'https://t.me/uzdev_jobs/102',
+          canonicalUrl: 'https://t.me/uzdev_jobs/102',
+          sourceDomain: 't.me',
+          note: 'Videograf kerak, Toshkent, maosh $800',
+          origin: 'TELEGRAM_CHANNEL',
+          sourcePublishedAt: new Date('2026-12-16T03:05:00Z'),
+          sourceKey: 'non-swe-1',
+        },
+        {
+          ownerId: owner.id,
+          number: 3,
+          sourceUrl: 'https://t.me/uzdev_jobs/103',
+          canonicalUrl: 'https://t.me/uzdev_jobs/103',
+          sourceDomain: 't.me',
+          note: 'Kunlik IT 5 savol: Backend TypeScript quiz',
+          origin: 'TELEGRAM_CHANNEL',
+          sourcePublishedAt: new Date('2026-12-16T03:10:00Z'),
+          sourceKey: 'quiz-1',
+        },
+        {
+          ownerId: owner.id,
+          number: 4,
+          sourceUrl: 'https://t.me/uzdev_jobs/104',
+          canonicalUrl: 'https://t.me/uzdev_jobs/104',
+          sourceDomain: 't.me',
+          note: '🔥 Middle DevOps muhandis kerak\nKompaniya: My Taxi\nTajriba: 1-3 yil\nMaosh: Kelishiladi\nManzil: Toshkent',
+          origin: 'TELEGRAM_CHANNEL',
+          sourcePublishedAt: new Date('2026-12-16T03:20:00Z'),
+          sourceKey: 'real-swe-1',
+        },
+        {
+          ownerId: owner.id,
+          number: 5,
+          sourceUrl: 'https://t.me/uzdev_jobs/105',
+          canonicalUrl: 'https://t.me/uzdev_jobs/105',
+          sourceDomain: 't.me',
+          note: 'Backend IT Mentorlik dasturi qabul',
+          origin: 'TELEGRAM_CHANNEL',
+          sourcePublishedAt: new Date('2026-12-16T03:25:00Z'),
+          sourceKey: 'ambiguous-swe-1',
+        },
+      ],
+    });
+
+    // 1) DB-only fallback (no snapshot yet) filters out job seekers/quizzes/non-SWE and extracts deterministically
+    const noAiConfig = makeConfig({
+      TELEGRAM_ALLOWED_USER_IDS: ownerTelegramId,
+      WORK_OWNER_TELEGRAM_ID: ownerTelegramId,
+      LLM_PROVIDER: 'none',
+    });
+    const noAiService = new DashboardService(
+      noAiConfig,
+      db,
+      new Authorization(noAiConfig),
+      new JsonLogger(),
+      new AiBudget(db, noAiConfig, new JsonLogger()),
+    );
+    const initialFallback = await noAiService.getDashboard(
+      new Date('2026-12-16T04:00:00Z'),
+    );
+    const fallbackUrls = initialFallback.jobs.telegramJobs.map((j) => j.url);
+    expect(fallbackUrls).not.toContain('https://t.me/ustozshogird/101');
+    expect(fallbackUrls).not.toContain('https://t.me/uzdev_jobs/102');
+    expect(fallbackUrls).not.toContain('https://t.me/uzdev_jobs/103');
+    expect(fallbackUrls).toContain('https://t.me/uzdev_jobs/104');
+    const devopsFallback = initialFallback.jobs.telegramJobs.find(
+      (j) => j.url === 'https://t.me/uzdev_jobs/104',
+    )!;
+    expect(devopsFallback.role).toBe('Middle DevOps muhandis');
+    expect(devopsFallback.summaryLine).toBe(
+      'My Taxi · 1-3y exp · Negotiable · Tashkent',
+    );
+
+    // 2) AI-enabled hourly run: calls extractJobs outside transactions, reconciles AiUsage, drops AI-rejected post, preserves URL
+    const aiConfig = makeConfig({
+      TELEGRAM_ALLOWED_USER_IDS: ownerTelegramId,
+      WORK_OWNER_TELEGRAM_ID: ownerTelegramId,
+      LLM_PROVIDER: 'openai',
+      OPENAI_API_KEY: 'sk-test-openai-key-123456',
+      LLM_MONTHLY_BUDGET_USD: '10',
+    });
+    const extractJobsMock = jest.fn(async (data: string) => {
+      expect(getDepth()).toBe(0);
+      const parsed = JSON.parse(data) as {
+        posts: { id: string; channel: string; text: string }[];
+      };
+      expect(parsed.posts.some((p) => p.text.includes('Burxoniddin'))).toBe(
+        false,
+      );
+      return {
+        items: parsed.posts.map((p) => {
+          if (p.text.includes('My Taxi')) {
+            return {
+              id: p.id,
+              isHiringSwe: true,
+              role: 'Middle DevOps Engineer',
+              company: 'My Taxi',
+              experience: '1-3y exp',
+              salary: 'Negotiable',
+              location: 'Tashkent',
+            };
+          }
+          return {
+            id: p.id,
+            isHiringSwe: false,
+            role: '',
+            company: null,
+            experience: null,
+            salary: null,
+            location: null,
+          };
+        }),
+        inputTokens: 400,
+        outputTokens: 120,
+      };
+    });
+    const mockLlm: LlmProvider = {
+      interpret: jest.fn(async () => ({
+        proposal: { kind: 'clarify' as const },
+      })),
+      extractJobs: extractJobsMock,
+    };
+    const aiLogger = new JsonLogger();
+    const aiBudget = new AiBudget(db, aiConfig, aiLogger);
+    const aiService = new DashboardService(
+      aiConfig,
+      db,
+      new Authorization(aiConfig),
+      aiLogger,
+      aiBudget,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      mockLlm,
+    );
+
+    const h1 = await aiService.refreshHourly({
+      now: new Date('2026-12-16T04:00:00Z'),
+    });
+    expect(extractJobsMock).toHaveBeenCalledTimes(1);
+    expect(h1!.jobs.telegramJobs).toHaveLength(1);
+    expect(h1!.jobs.telegramJobs[0]).toMatchObject({
+      channel: 'uzdev_jobs',
+      url: 'https://t.me/uzdev_jobs/104',
+      role: 'Middle DevOps Engineer',
+      company: 'My Taxi',
+      experience: '1-3y exp',
+      salary: 'Negotiable',
+      location: 'Tashkent',
+      summaryLine: 'My Taxi · 1-3y exp · Negotiable · Tashkent',
+    });
+
+    const usageRows = await embedded.db.aiUsage.findMany();
+    expect(usageRows).toHaveLength(1);
+    expect(usageRows[0]!.status).toBe('COMPLETE');
+    expect(usageRows[0]!.inputTokens).toBe(400);
+    expect(usageRows[0]!.outputTokens).toBe(120);
+
+    // 3) Next hour with no new posts -> reuses cached extraction & rejectedJobUrls without calling extractJobs again
+    const h2 = await aiService.refreshHourly({
+      now: new Date('2026-12-16T05:00:00Z'),
+    });
+    expect(extractJobsMock).toHaveBeenCalledTimes(1);
+    expect(h2!.jobs.telegramJobs).toHaveLength(1);
+    expect(h2!.jobs.telegramJobs[0]!.role).toBe('Middle DevOps Engineer');
+
+    // 4) New SWE post arrives, AI fails -> keeps UNCERTAIN reservation and falls back deterministically
+    await embedded.db.researchItem.create({
+      data: {
+        ownerId: owner.id,
+        number: 6,
+        sourceUrl: 'https://t.me/uzdev_jobs/106',
+        canonicalUrl: 'https://t.me/uzdev_jobs/106',
+        sourceDomain: 't.me',
+        note: 'Node.js Backend Developer kerak\nCompany: Payme\nExperience: 3+ years\nSalary: $2500\nLocation: Tashkent',
+        origin: 'TELEGRAM_CHANNEL',
+        sourcePublishedAt: new Date('2026-12-16T05:30:00Z'),
+        sourceKey: 'real-swe-2',
+      },
+    });
+    extractJobsMock.mockRejectedValueOnce(new Error('OPENAI_TIMEOUT'));
+    const h3 = await aiService.refreshHourly({
+      now: new Date('2026-12-16T06:00:00Z'),
+    });
+    expect(extractJobsMock).toHaveBeenCalledTimes(2);
+    expect(h3!.jobs.telegramJobs).toHaveLength(2);
+    const newJob = h3!.jobs.telegramJobs.find(
+      (j) => j.url === 'https://t.me/uzdev_jobs/106',
+    )!;
+    expect(newJob.role).toBe('Node.js Backend Developer');
+    expect(newJob.summaryLine).toBe('Payme · 3+ yrs exp · $2500 · Tashkent');
+
+    const usageAfterFail = await embedded.db.aiUsage.findMany({
+      orderBy: { createdAt: 'asc' },
+    });
+    expect(usageAfterFail).toHaveLength(2);
+    expect(usageAfterFail[1]!.status).toBe('UNCERTAIN');
   });
 });
