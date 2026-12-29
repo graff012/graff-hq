@@ -1,5 +1,13 @@
 # GRAFF HQ progress report
 
+## X (Twitter) Video Download — 2026-12-29
+
+- Added additive Migration #15 (`20261229000100_x_video`) introducing `XVideoJob` with foreign key to `User`, owner-scoped and lease indexes, unique `sourceKey` idempotency, and SQL `CHECK` constraints on `statusId`, `canonicalUrl`, and job counters.
+- Added Zod-validated `X_VIDEO_ENABLED`, `X_VIDEO_MAX_MINUTES`, `X_VIDEO_MAX_DOWNLOAD_MB`, `X_VIDEO_TIMEOUT_MS`, and `X_VIDEO_COOKIES_PATH` (with traversal/control rejection) to `src/config/config.ts` and `.env.example`.
+- Implemented strict HTTPS X/Twitter URL parsing (`src/media/x-video-url.ts`), bounded subprocess `LocalXVideoRunner` (`src/media/x-video-runner.ts` using `yt-dlp`, `ffprobe`, and `ffmpeg` fast-remux or transcode/segment into `<= 48 MB` MP4 parts for up to 4 videos per post), and durable lease-renewed `XVideoService` (`src/media/x-video.ts`, exported from `MediaModule`).
+- Wired `/xvideo <url>`, `/xvideo status`, and zero-AI-cost bare X URL routing into `Dispatcher` and background `sendVideo` delivery into `TelegramRuntime` (rechecking owner authorization before extraction and before every video part upload).
+- Added `test/x-video.spec.ts` and `test/x-video.embedded.ts`, and updated `web/index.html`, `test/site.spec.ts`, `PROJECT_STATUS.md`, and `PROGRESS_REPORT.md`.
+
 ## Live Hourly Personal Command Center Dashboard — 2026-12-16
 
 - Added additive Migration #14 (`20261216000100_dashboard_snapshot`) introducing `DashboardSnapshot` with foreign key to `User`, unique `(ownerId, kind, periodKey)`, `(ownerId, kind, createdAt)` index, and `DashboardSnapshot_kind_check` (`'HOURLY' | 'DAILY_ARTICLES'`).

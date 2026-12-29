@@ -19,6 +19,7 @@ import { telegramStartupRead } from './startup.js';
 import { BriefingScheduler } from '../work/briefing-scheduler.js';
 import { OperatorAlertService } from '../ops/operator-alerts.js';
 import { YoutubeAudioService } from '../media/youtube-audio.js';
+import { XVideoService } from '../media/x-video.js';
 import { MtprotoChannelService } from '../research/mtproto-channels.js';
 import { DashboardService } from '../dashboard/dashboard.js';
 
@@ -54,6 +55,7 @@ export class TelegramRuntime
     @Optional() private readonly youtubeAudio?: YoutubeAudioService,
     @Optional() private readonly mtproto?: MtprotoChannelService,
     @Optional() private readonly dashboard?: DashboardService,
+    @Optional() private readonly xVideo?: XVideoService,
   ) {}
 
   get readiness(): { enabled: boolean; ready: boolean } {
@@ -121,6 +123,7 @@ export class TelegramRuntime
         this.guard('briefings', () => this.scheduledBriefings()),
         this.guard('operator_alerts', () => this.scheduledOperatorAlerts()),
         this.guard('youtube_audio', () => this.processYoutubeAudio()),
+        this.guard('x_video', () => this.processXVideo()),
         this.guard('mtproto_channels', () => this.scheduledMtprotoChannels()),
         this.guard('dashboard_hourly', () => this.scheduledDashboard()),
       ];
@@ -252,6 +255,32 @@ export class TelegramRuntime
             title: part.title,
             performer: part.performer,
             duration: part.durationSeconds,
+            caption: part.caption,
+          },
+          this.telegramSignal,
+        );
+      },
+      () => this.active,
+      this.stop.signal,
+    );
+    await this.pause(processed ? 500 : 3000);
+  }
+  private async processXVideo(): Promise<void> {
+    if (!this.xVideo) {
+      await this.pause(60000);
+      return;
+    }
+    const processed = await this.xVideo.processNext(
+      this.botId,
+      async (chatId, part) => {
+        await this.uploadBot!.api.sendVideo(
+          chatId,
+          new InputFile(part.filePath, part.fileName),
+          {
+            duration: part.durationSeconds,
+            ...(part.width ? { width: part.width } : {}),
+            ...(part.height ? { height: part.height } : {}),
+            supports_streaming: true,
             caption: part.caption,
           },
           this.telegramSignal,

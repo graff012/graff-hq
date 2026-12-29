@@ -51,6 +51,11 @@ import {
   extractBareYoutubeUrl,
   parseYoutubeAudioCommand,
 } from '../media/youtube-url.js';
+import { XVideoService } from '../media/x-video.js';
+import {
+  extractBareXVideoUrl,
+  parseXVideoCommand,
+} from '../media/x-video-url.js';
 import {
   decodeForwardedChannel,
   FORWARDED_RESEARCH_PREFIX,
@@ -63,7 +68,7 @@ import {
 } from '../research/mtproto-messaging.js';
 
 const HELP =
-  'GRAFF HQ — work, tasks, reminders and notes\n/work [source] — read work sources\n/briefing [source] — AI work briefing\n/connections — connection setup status\n/budget — monthly AI spend and remaining cap\n/search <query> — search tasks, notes, research, and jobs\n/ask <question> — cited AI answer from saved records\n/addtask <title> — save a task\n/plan <task> | <note> — review a task and note before creating them\n/tasks [open|done|all] [page] — list tasks\n/today — tasks due today\n/done <number> — complete a task\n/reopen <number> — reopen a completed task\n/edittask <number> <new title> — rename a task\n/editdue <number> <date|none> — change or clear a task deadline\n/deletetask <number> — confirm deleting a task\n/note <text> — save an idea or note\n/notes [search] — find notes\n/viewnote <number> — read a note\n/editnote <number> <text> — replace a note\n/appendnote <number> <text> — append to a note\n/deletenote <number> — confirm deleting a note\n/confirmdelete <id> — confirm a pending deletion\n/remind tomorrow 09:00 <message> — schedule a reminder\n/remind every day 09:00 <message> — recurring reminder\n/remind every monday 9am <message> — weekly reminder\n/reminders [all] [page] — list reminders\n/cancelreminder <number> — cancel a reminder\n/research add <https-url> [note] — save a source\n/research [search] or /news — list saved sources\n/digest research — review saved research\n/channels — MTProto allowlisted channel ingestion status\n/channels sync — sync allowlisted public channels now\n/tg unread — list unread Telegram DMs/groups (read-only)\n/tg read <peer> [limit] — read recent messages without marking read\n/tgsend <peer> <message> — prepare a confirmed Telegram DM\n/confirmsend <id> — confirm sending a prepared Telegram DM\n/xsearch <topic> — search X when configured (paid)\n/jobs — unavailable: HH closed its public search API; use /hhalerts\n/jobsave <link> [note] — track a vacancy\n/joblist [status] — list tracked jobs\n/jobstatus <number> <status> — update your record\n/career — view and update private job preferences\n/career alerts — unavailable: HH closed its public search API; use /hhalerts\n/hhalerts — recent HH email alerts\n/hhfind <text> — filter stored HH vacancies\nForward @hh_rabota_bot — save its vacancy links\n/hhalerts scan — check HH alert emails now\n/hhalerts status — HH alert setup status\n/draft <role> | <employer> | <requirements> | <experience> — prepare a draft\n/ytaudio <youtube-url> — extract podcast audio as MP3 (or paste a link directly when enabled)\n/ytaudio status — recent YouTube audio jobs\n/cancel — dismiss clarification\nYou can also ask naturally or send a voice message when transcription is configured. Reminders need GRAFF HQ and Redis running.';
+  'GRAFF HQ — work, tasks, reminders and notes\n/work [source] — read work sources\n/briefing [source] — AI work briefing\n/connections — connection setup status\n/budget — monthly AI spend and remaining cap\n/search <query> — search tasks, notes, research, and jobs\n/ask <question> — cited AI answer from saved records\n/addtask <title> — save a task\n/plan <task> | <note> — review a task and note before creating them\n/tasks [open|done|all] [page] — list tasks\n/today — tasks due today\n/done <number> — complete a task\n/reopen <number> — reopen a completed task\n/edittask <number> <new title> — rename a task\n/editdue <number> <date|none> — change or clear a task deadline\n/deletetask <number> — confirm deleting a task\n/note <text> — save an idea or note\n/notes [search] — find notes\n/viewnote <number> — read a note\n/editnote <number> <text> — replace a note\n/appendnote <number> <text> — append to a note\n/deletenote <number> — confirm deleting a note\n/confirmdelete <id> — confirm a pending deletion\n/remind tomorrow 09:00 <message> — schedule a reminder\n/remind every day 09:00 <message> — recurring reminder\n/remind every monday 9am <message> — weekly reminder\n/reminders [all] [page] — list reminders\n/cancelreminder <number> — cancel a reminder\n/research add <https-url> [note] — save a source\n/research [search] or /news — list saved sources\n/digest research — review saved research\n/channels — MTProto allowlisted channel ingestion status\n/channels sync — sync allowlisted public channels now\n/tg unread — list unread Telegram DMs/groups (read-only)\n/tg read <peer> [limit] — read recent messages without marking read\n/tgsend <peer> <message> — prepare a confirmed Telegram DM\n/confirmsend <id> — confirm sending a prepared Telegram DM\n/xsearch <topic> — search X when configured (paid)\n/jobs — unavailable: HH closed its public search API; use /hhalerts\n/jobsave <link> [note] — track a vacancy\n/joblist [status] — list tracked jobs\n/jobstatus <number> <status> — update your record\n/career — view and update private job preferences\n/career alerts — unavailable: HH closed its public search API; use /hhalerts\n/hhalerts — recent HH email alerts\n/hhfind <text> — filter stored HH vacancies\nForward @hh_rabota_bot — save its vacancy links\n/hhalerts scan — check HH alert emails now\n/hhalerts status — HH alert setup status\n/draft <role> | <employer> | <requirements> | <experience> — prepare a draft\n/ytaudio <youtube-url> — extract podcast audio as MP3 (or paste a link directly when enabled)\n/ytaudio status — recent YouTube audio jobs\n/xvideo <x-url> — download X (Twitter) video as MP4 (or paste a link directly when enabled)\n/xvideo status — recent X video jobs\n/cancel — dismiss clarification\nYou can also ask naturally or send a voice message when transcription is configured. Reminders need GRAFF HQ and Redis running.';
 
 function numbered(args: string, command: string): number {
   if (!/^[1-9]\d{0,9}$/.test(args) || Number(args) > 2147483647)
@@ -98,6 +103,7 @@ export class Dispatcher {
     @Optional() private readonly youtubeAudio?: YoutubeAudioService,
     @Optional() private readonly mtproto?: MtprotoChannelService,
     @Optional() private readonly mtprotoMessaging?: MtprotoMessagingService,
+    @Optional() private readonly xVideo?: XVideoService,
   ) {}
 
   async process(key: string): Promise<void> {
@@ -189,7 +195,8 @@ export class Dispatcher {
         !text.startsWith(FORWARDED_RESEARCH_PREFIX) &&
         !text.startsWith(HH_FORWARDED_PREFIX) &&
         !pending &&
-        !(this.youtubeAudio?.enabled && extractBareYoutubeUrl(text))
+        !(this.youtubeAudio?.enabled && extractBareYoutubeUrl(text)) &&
+        !(this.xVideo?.enabled && extractBareXVideoUrl(text))
       ) {
         try {
           prepared = /^confirm(?:\s|$)/i.test(text)
@@ -655,6 +662,19 @@ export class Dispatcher {
           ytAudioCommand.rawUrl,
         );
       return 'Use /ytaudio <youtube-url> or /ytaudio status.';
+    }
+    const xVideoCommand = parseXVideoCommand(text);
+    if (xVideoCommand) {
+      if (!this.xVideo)
+        throw new UserError(
+          'X_VIDEO_DISABLED',
+          'X video download is unavailable.',
+        );
+      if (xVideoCommand.kind === 'status')
+        return this.xVideo.status(tx, ctx.ownerId);
+      if (xVideoCommand.kind === 'extract')
+        return this.xVideo.enqueue(tx, ctx, target, xVideoCommand.rawUrl);
+      return 'Use /xvideo <x-url> or /xvideo status.';
     }
     const researchCommand = parseResearchCommand(text);
     if (researchCommand) {
@@ -1227,6 +1247,13 @@ export class Dispatcher {
       extractBareYoutubeUrl(text)
     ) {
       return this.youtubeAudio.enqueue(tx, ctx, target, text.trim());
+    }
+    if (
+      !text.startsWith('/') &&
+      this.xVideo?.enabled &&
+      extractBareXVideoUrl(text)
+    ) {
+      return this.xVideo.enqueue(tx, ctx, target, text.trim());
     }
     if (!prepared) return 'Please send that task again.';
     if (prepared.kind === 'reply') return prepared.text;

@@ -585,7 +585,7 @@
         <div class="facts">
           <span>Runtime: Node 24 · NestJS 11 · Postgres 17 · Redis 7.4</span>
           <span class="fact-sep" aria-hidden="true">|</span>
-          <span>Scope: 23 Zod Tools · 14 Migrations · TZ Asia/Tashkent</span>
+          <span>Scope: 23 Zod Tools · 15 Migrations · TZ Asia/Tashkent</span>
           <span class="fact-sep" aria-hidden="true">|</span>
           <button
             type="button"
@@ -782,7 +782,7 @@
               <td class="int-name">PostgreSQL 17 + Redis / BullMQ</td>
               <td class="int-mode">Core</td>
               <td class="int-desc">
-                System of record (14 migrations), durable outbox, and ID-only
+                System of record (15 migrations), durable outbox, and ID-only
                 reminder jobs
               </td>
               <td class="int-cfg">
@@ -808,6 +808,17 @@
               </td>
               <td class="int-cfg">
                 <code>YOUTUBE_AUDIO_ENABLED</code>, <code>/ytaudio</code>
+              </td>
+            </tr>
+            <tr data-cat="core">
+              <td class="int-name">X Video (yt-dlp + ffmpeg)</td>
+              <td class="int-mode">Opt-in local</td>
+              <td class="int-desc">
+                Downloads X (Twitter) post videos as Telegram MP4 parts (&lt;=48
+                MB each)
+              </td>
+              <td class="int-cfg">
+                <code>X_VIDEO_ENABLED</code>, <code>/xvideo</code>
               </td>
             </tr>
             <tr data-cat="work">
@@ -936,7 +947,7 @@
               aria-selected="true"
               data-ref-mode="commands"
             >
-              Telegram Commands (47)
+              Telegram Commands (48)
             </button>
             <button
               type="button"
@@ -1463,6 +1474,17 @@
             <span class="ref-desc"
               >Show recent YouTube audio extraction jobs and part
               progress.</span
+            >
+          </li>
+          <li class="ref-row">
+            <span class="ref-cmd-cell"
+              ><button type="button" class="ref-copy" data-copy="/xvideo ">
+                <code>/xvideo &lt;url|status&gt;</code></button
+              ><span class="copied-hint" aria-live="polite"></span
+            ></span>
+            <span class="ref-desc"
+              >Download X (Twitter) post video(s) as Telegram MP4 (&lt;=48 MB
+              each) or view recent jobs.</span
             >
           </li>
         </ul>

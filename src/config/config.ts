@@ -477,6 +477,32 @@ const schema = z
         (path) => !path || noTraversalOrControl(path),
         'must not contain control characters or .. path segments',
       ),
+    X_VIDEO_ENABLED: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
+    X_VIDEO_MAX_MINUTES: z.coerce.number().int().min(1).max(180).default(30),
+    X_VIDEO_MAX_DOWNLOAD_MB: z.coerce
+      .number()
+      .int()
+      .min(20)
+      .max(1000)
+      .default(250),
+    X_VIDEO_TIMEOUT_MS: z.coerce
+      .number()
+      .int()
+      .min(15000)
+      .max(1800000)
+      .default(600000),
+    X_VIDEO_COOKIES_PATH: z
+      .string()
+      .trim()
+      .max(500)
+      .default('')
+      .refine(
+        (path) => !path || noTraversalOrControl(path),
+        'must not contain control characters or .. path segments',
+      ),
     MTPROTO_ENABLED: z
       .enum(['true', 'false'])
       .default('false')
